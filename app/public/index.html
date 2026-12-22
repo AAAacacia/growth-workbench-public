@@ -1,0 +1,674 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fafaff">
+  <title>成长工作台</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/review.css">
+  <link rel="stylesheet" href="/habits.css">
+  <link rel="stylesheet" href="/journal.css">
+  <link rel="stylesheet" href="/bulk-tasks.css">
+  <link rel="stylesheet" href="/goals.css">
+  <link rel="stylesheet" href="/time-budget.css">
+  <link rel="stylesheet" href="/templates.css">
+  <link rel="stylesheet" href="/study-review.css">
+  <link rel="stylesheet" href="/time-blocks.css">
+  <link rel="stylesheet" href="/resources.css">
+  <link rel="stylesheet" href="/quick-finder.css">
+  <link rel="stylesheet" href="/task-board.css">
+  <link rel="stylesheet" href="/trends.css">
+  <link rel="stylesheet" href="/premium.css">
+  <link rel="stylesheet" href="/focus-enhancements.css">
+  <script src="/app.js" type="module"></script>
+</head>
+<body>
+  <main class="auth-screen" id="auth-view">
+    <div class="auth-layout">
+      <div class="auth-preview" role="img" aria-label="工作台示例，今日计划三项，已完成两项">
+        <div class="sample-progress">
+          <div>
+            <span class="sample-label">工作台示例</span>
+            <strong>今日计划</strong>
+            <span>已完成 2 项，剩余 1 项</span>
+          </div>
+          <div class="sample-ring">
+            <svg viewBox="0 0 120 120" fill="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="sample-sweep" x1="0" y1="0" x2="1" y2="1">
+                  <stop stop-color="#c4b4ff"/>
+                  <stop offset="1" stop-color="#ffe2ae"/>
+                </linearGradient>
+              </defs>
+              <circle cx="60" cy="60" r="56" stroke="currentColor" stroke-width="4" pathLength="120" stroke-dasharray=".35 1.65" opacity=".45"/>
+              <circle cx="60" cy="60" r="46" stroke="#ffffff24" stroke-width="8"/>
+              <circle class="sample-arc" cx="60" cy="60" r="46" stroke="url(#sample-sweep)" stroke-width="8" stroke-linecap="round" pathLength="100" stroke-dasharray="66.67 100" transform="rotate(-90 60 60)"/>
+            </svg>
+            <span>67<small>%</small></span>
+          </div>
+        </div>
+        <div class="sample-agenda">
+          <div class="sample-days">
+            <span>一<b>8</b></span><span>二<b>9</b></span><span class="sample-today">三<b>10</b></span>
+            <span>四<b>11</b></span><span>五<b>12</b></span><span>六<b>13</b></span><span>日<b>14</b></span>
+          </div>
+          <div class="sample-task"><span>整理实验报告</span><small>45 分钟</small></div>
+          <div class="sample-task sample-done"><span>复习线性代数</span><small>30 分钟</small></div>
+          <div class="sample-task sample-done"><span>阅读专业文献</span><small>25 分钟</small></div>
+        </div>
+      </div>
+      <section class="auth-card" aria-labelledby="auth-title">
+        <div class="brand auth-brand">
+          <span class="brand-mark" aria-hidden="true"><span></span></span>
+          <span>成长工作台</span>
+        </div>
+        <div class="auth-heading">
+          <h1 id="auth-title">登录工作台</h1>
+          <p id="http-warning" hidden>公网试用 · HTTP 连接未加密。请使用独立试用密码，勿填写敏感信息。</p>
+          <p>用同一账号，在手机和电脑间同步计划。</p>
+        </div>
+        <form class="auth-form" id="auth-form" method="post">
+          <div class="field">
+            <label for="auth-username">账号</label>
+            <div class="auth-input">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 6.5 0 0 1 15 0"/></svg>
+              <input id="auth-username" name="username" placeholder="输入账号" required minlength="3" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9._\-]{2,31}" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="account-rules">
+            </div>
+            <small id="account-rules">3–32 位，以英文字母或数字开头。</small>
+          </div>
+          <div class="field">
+            <label for="auth-password">密码</label>
+            <div class="auth-input">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10" width="15" height="11" rx="3"/><path d="M7.5 10V7a4.5 4.5 0 1 1 9 0v3M12 14.5v2"/></svg>
+              <input id="auth-password" name="password" type="password" placeholder="输入密码" required minlength="8" maxlength="128" autocomplete="current-password" aria-describedby="password-rules">
+            </div>
+            <small id="password-rules">至少 8 位。</small>
+          </div>
+          <div class="field" id="invite-field" hidden>
+            <label for="invite-code">邀请码</label>
+            <input id="invite-code" type="password" maxlength="256" autocomplete="off" spellcheck="false" autocapitalize="none" disabled>
+          </div>
+          <p class="form-message" id="auth-message" role="status"></p>
+          <button class="primary-button auth-submit" id="auth-submit" type="submit" disabled>登录</button>
+        </form>
+        <div class="auth-actions">
+          <button class="text-button auth-toggle" id="auth-toggle" type="button" hidden>第一次使用？创建账号</button>
+          <a class="guide-link" href="/guide">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1Zm0 0v14"/></svg>
+            使用手册
+          </a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div class="workspace" id="workspace" hidden>
+    <header class="app-header">
+      <div class="app-bar">
+        <div class="brand"><span class="brand-mark" aria-hidden="true"><span></span></span><span>成长工作台</span></div>
+        <nav class="workspace-nav" aria-label="工作台">
+          <button type="button" data-view="today" aria-controls="today-view" aria-current="page"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m7 1-1.5 1.5M22 12h-2m-1 7-1.5-1.5M12 22v-2m-7-1 1.5-1.5M2 12h2M5 5l1.5 1.5"/></svg>今天</button>
+          <button type="button" data-view="tasks" aria-controls="tasks-view"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="m7.6 12 3 3 6-6"/></svg>任务</button>
+          <button type="button" data-view="week" aria-controls="week-view"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="4"/><path d="M3 10h18M8 3v4m8-4v4M8 14h1m3 0h1m3 0h.2M8 17h1m3 0h1"/></svg>日历</button>
+          <button type="button" data-view="review" aria-controls="review-view"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19v-7m5.4 7V5m5.3 14v-9M20 19V3" stroke-width="2.3"/></svg>复盘</button>
+        </nav>
+        <div class="app-actions">
+          <button class="quick-trigger" type="button" id="quick-open" aria-haspopup="dialog" aria-controls="quick-dialog" aria-label="快速查找" aria-keyshortcuts="Control+k Meta+k" title="快速查找">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.4" cy="10.4" r="6.9"/><path d="m15.5 15.5 5 5"/></svg><span>快速查找</span><kbd>Ctrl K</kbd>
+          </button>
+          <button id="focus-free-open" type="button" aria-label="自由专注" title="自由专注" aria-haspopup="dialog" aria-controls="focus-dialog"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="14" r="7.7"/><path d="M9.5 2h5M12 2v4m6 2 1.8-1.8M12 14l3-3"/></svg><span>自由专注</span></button>
+          <details id="account-menu">
+            <summary aria-label="账号与同步" title="账号菜单"><span id="account-avatar" aria-hidden="true"></span><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+            <div class="account-popover">
+              <strong id="account-username"></strong>
+              <button type="button" id="theme-switch">切换到暗色</button>
+              <button type="button" id="replay-tour">重看新手教程</button>
+              <p class="sync-status" id="sync-status" data-state="pending"></p>
+              <a href="/guide"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6C9 4 6 3.8 2.5 4.5v14c3.5-.7 6.5-.5 9.5 1.5 3-2 6-2.2 9.5-1.5v-14C18 3.8 15 4 12 6Zm0 0v14"/></svg>使用手册</a>
+              <button id="logout-button" type="button"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4m5-13 5 5-5 5m-6-5h11"/></svg>退出登录</button>
+            </div>
+          </details>
+          <p class="connection-alert" id="connection-alert" role="status" hidden></p>
+        </div>
+      </div>
+    </header>
+
+    <main class="workspace-content">
+      <p class="workspace-message" id="workspace-message" role="status" hidden></p>
+
+      <div class="focus-bar panel" id="focus-bar" hidden>
+        <div class="focus-bar-task">
+          <span class="focus-time" id="focus-bar-time" aria-hidden="true"></span>
+          <span id="focus-bar-task"></span>
+        </div>
+        <button class="text-button" id="focus-open" type="button" aria-haspopup="dialog">打开专注</button>
+      </div>
+
+      <section class="view" id="today-view" aria-labelledby="today-title">
+        <aside id="first-tour" hidden aria-label="新手教程">
+          <div><b id="tour-count"></b><button type="button" id="tour-skip">跳过</button></div>
+          <h2 id="tour-heading" aria-live="polite"></h2>
+          <p id="tour-copy"></p>
+          <div><a href="/guide">使用手册</a><button type="button" id="tour-back">上一步</button><button class="primary-button" type="button" id="tour-next">下一步</button></div>
+        </aside>
+        <header class="view-header day-heading">
+          <div class="today-identity">
+            <h1 id="today-title">今天</h1>
+            <p id="today-date"></p>
+          </div>
+          <div class="home-actions">
+            <a class="guide-link" href="/guide" aria-label="使用手册" title="使用手册"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6C9 4 6 3.8 2.5 4.5v14c3.5-.7 6.5-.5 9.5 1.5 3-2 6-2.2 9.5-1.5v-14C18 3.8 15 4 12 6Zm0 0v14"/></svg><span>使用手册</span></a>
+            <button class="primary-button" id="planner-open" type="button" aria-haspopup="dialog" aria-controls="planner-dialog"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4.4c.7 5.8 2.8 8 8.5 8.6-5.7.7-7.8 2.8-8.5 8.5C9.3 15.8 7.2 13.7 1.5 13 7.2 12.4 9.3 10.2 10 4.4Z"/><path d="M18.6 1.6v6m-3-3h6M20 16v4m-2-2h4"/></svg>帮我安排</button>
+            <button class="primary-button" id="open-day-calendar" type="button" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="4"/><path d="M3 10h18M8 3v4m8-4v4M8 14h1m3 0h1m3 0h.2M8 17h1m3 0h1"/></svg>查看日程</button>
+          </div>
+        </header>
+
+        <div class="planner-result" id="planner-result" hidden>
+          <p id="planner-result-message" role="status"></p>
+          <button class="text-button" id="planner-undo" type="button">撤销这次安排</button>
+        </div>
+
+        <div class="today-layout">
+          <section class="day-report" id="day-report" aria-labelledby="report-heading">
+            <div class="report-main">
+              <div class="report-text">
+                <h2 id="report-heading">今日计划</h2>
+                <p id="overview-progress-value"></p>
+                <p id="report-caption">计划已完成</p>
+              </div>
+              <div class="progress-dial">
+                <svg viewBox="0 0 120 120" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="arc-light" x1="0%" y1="0%" x2="100%" y2="75%">
+                      <stop offset="0" stop-color="#ffdfa8"/><stop offset=".42" stop-color="#f8c7b7"/><stop offset="1" stop-color="#b7acff"/>
+                    </linearGradient>
+                  </defs>
+                  <circle cx="60" cy="60" r="57" class="dial-ticks" pathLength="120" stroke-dasharray=".32 1.68"/>
+                  <circle cx="60" cy="60" r="47" class="dial-base"/>
+                  <circle cx="60" cy="60" r="47" class="dial-meter" id="dial-meter" stroke="url(#arc-light)" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" transform="rotate(-90 60 60)"/>
+                </svg>
+                <span id="dial-value" aria-hidden="true"></span>
+                <progress class="sr-only" id="overview-progress" value="0" max="1" aria-label="所选日期计划完成比例"></progress>
+              </div>
+            </div>
+            <dl class="report-stats">
+              <div><dt>待做</dt><dd id="overview-pending">0</dd></div>
+              <div><dt id="report-secondary-label">待安排</dt><dd id="report-secondary-value">0</dd></div>
+              <div id="overview-attention-stat"><dt>需处理</dt><dd id="overview-attention">0</dd></div>
+            </dl>
+          </section>
+
+          <div class="today-main">
+            <section class="panel day-plan" aria-labelledby="today-tasks-title">
+              <div class="week-picker" role="group" aria-label="选择计划日期">
+                <button id="day-prev" type="button" aria-label="上一周" title="上一周"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+                <div id="day-choices"></div>
+                <button id="day-next" type="button" aria-label="下一周" title="下一周"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+              </div>
+              <div class="today-list-heading">
+                <h2 id="today-tasks-title">今日任务</h2>
+                <span id="day-task-count"></span>
+                <span id="today-subtitle"></span>
+                <button id="day-reset" class="text-button" type="button" hidden>回到今天</button>
+              </div>
+              <form id="task-form" aria-label="添加任务">
+                <div class="composer-title">
+                  <label for="task-title" class="sr-only">新任务</label>
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14m-7-7h14"/></svg><input id="task-title" name="title" type="text" autocomplete="off" placeholder="添加一项任务…" maxlength="200" required>
+                </div>
+                <label class="composer-date" title="选择计划日期">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="4"/><path d="M3 10h18M8 3v4m8-4v4M8 14h1m3 0h1m3 0h.2M8 17h1m3 0h1"/></svg><span id="composer-label" aria-hidden="true">今天</span>
+                  <input id="task-date" name="plannedDate" type="date" aria-label="计划日期">
+                </label>
+                <button class="primary-button" id="task-add" type="submit" aria-label="添加任务" title="添加任务">添加<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+                <div class="quick-schedule">
+                  <label>开始<input type="time" id="quick-time" aria-label="开始时间"></label>
+                  <select id="quick-duration" aria-label="持续时间" hidden>
+                    <option value="15">15 分钟</option><option value="25">25 分钟</option><option value="30" selected>30 分钟</option><option value="45">45 分钟</option><option value="60">1 小时</option><option value="90">90 分钟</option>
+                  </select>
+                  <button type="button" class="text-button" id="quick-detail">详细安排 ↗</button>
+                </div>
+              </form>
+              <details id="ai-inbox">
+                <summary>✦ AI 从通知提取待办</summary>
+                <textarea maxlength="2000" rows="4" aria-label="通知或会议记录" placeholder="粘贴群通知、作业要求或会议记录，先去掉敏感信息…"></textarea>
+                <div class="coach-body" aria-live="polite"></div>
+              </details>
+              <ul class="task-list" id="today-tasks"></ul>
+              <details id="completed-tasks-fold">
+                <summary class="fold-summary"><span id="completed-tasks-title">今天已完成</span><span class="fold-count" id="completed-fold-count">0 项</span></summary>
+                <div class="fold-content"><ul class="task-list" id="completed-tasks"></ul></div>
+              </details>
+            </section>
+            <section class="panel task-panel attention-panel" id="attention-panel" aria-labelledby="attention-title" hidden>
+              <div class="panel-heading">
+                <h2 id="attention-title">需要处理</h2>
+                <button class="text-button" id="attention-plan" type="button">重新安排</button>
+              </div>
+              <ul class="task-list" id="attention-tasks"></ul>
+              <button class="text-button" id="attention-more" type="button" hidden>查看全部</button>
+            </section>
+          </div>
+          <div class="today-side">
+            <div class="panel fold-panel daily-tools">
+              <h2>今日工具</h2>
+              <details id="budget-fold">
+                <summary class="fold-summary"><span class="tool-label"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>可用时间</span><span class="tool-brief" id="budget-brief"></span></summary>
+                <section class="panel task-panel" id="time-budget-panel" aria-label="今日可用时间"></section>
+              </details>
+              <details id="blocks-fold">
+                <summary class="fold-summary"><span class="tool-label"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="4"/><path d="M3 10h18M8 3v4m8-4v4M8 14h1m3 0h1m3 0h.2M8 17h1m3 0h1"/></svg>今日日程</span><span class="tool-brief" id="blocks-brief"></span></summary>
+                <section class="panel task-panel" id="time-blocks-today" aria-label="今日时间安排"></section>
+              </details>
+              <details id="habits-fold">
+                <summary class="fold-summary"><span class="tool-label"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.7 2.7L16 9.5"/></svg>习惯打卡</span><span class="tool-brief" id="habits-brief"></span></summary>
+                <section class="panel task-panel habits-panel" id="habits-panel" aria-label="习惯"></section>
+              </details>
+              <details id="study-fold">
+                <summary class="fold-summary"><span class="tool-label"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 9 10-5 10 5-10 5L2 9ZM6 11v6c4 3 8 3 12 0v-6m4-2v6"/></svg>学习复习</span><span class="tool-brief" id="study-brief"></span></summary>
+                <section class="panel task-panel" id="study-review-panel" aria-label="学习复习"></section>
+              </details>
+            </div>
+            <section class="panel fold-panel continuation-panel" aria-labelledby="continuation-title">
+              <h2 id="continuation-title">后续安排</h2>
+              <details id="inbox-tasks-fold">
+                <summary class="fold-summary"><span id="inbox-tasks-title">待安排</span><span class="fold-count" id="inbox-fold-count">0 项</span></summary>
+                <div class="fold-content"><ul class="task-list" id="inbox-tasks"></ul><button class="text-button" id="inbox-more" type="button" hidden>查看全部</button></div>
+              </details>
+              <details id="upcoming-tasks-fold">
+                <summary class="fold-summary"><span id="upcoming-tasks-title">接下来</span><span class="fold-count" id="upcoming-fold-count">0 项</span></summary>
+                <div class="fold-content"><ul class="task-list" id="upcoming-tasks"></ul><button class="text-button" id="upcoming-more" type="button" hidden>查看全部</button></div>
+              </details>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <section class="view" id="tasks-view" aria-labelledby="tasks-title" hidden>
+        <header class="view-header today-header">
+          <h1 id="tasks-title">任务</h1>
+          <div class="catalog-heading-actions">
+            <details id="catalog-tools">
+              <summary>
+                <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.8"/></svg>
+                工具
+                <svg class="catalog-caret" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+              </summary>
+              <div class="catalog-tool-menu">
+                <div>
+                  <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h1m3 0h4m-8 4h1m3 0h4m-8 4h1m3 0h4"/></svg>
+                  <button class="secondary-button list-management-open" id="list-manager-open" type="button" aria-haspopup="dialog" aria-controls="list-dialog">清单管理</button>
+                </div>
+                <div id="templates-entry">
+                  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 17H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v1"/><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M12 12h5m-5 4h3"/></svg>
+                </div>
+                <div id="resources-entry">
+                  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2.5 7a2 2 0 0 1 2-2H9l2 2h8.5a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2zM3 10h18"/></svg>
+                </div>
+              </div>
+            </details>
+            <button class="primary-button" id="catalog-add" type="button">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>新建任务
+            </button>
+          </div>
+        </header>
+        <div class="panel task-panel catalog-panel">
+          <div class="catalog-query" role="search" aria-label="查找和筛选任务">
+            <div class="field catalog-search">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+              <input id="catalog-search" type="search" aria-label="搜索任务" placeholder="搜标题、步骤、今天、逾期…" autocomplete="off" maxlength="240">
+            </div>
+            <button type="button" id="catalog-filter-toggle" aria-expanded="false" aria-controls="catalog-filter-fields" class="secondary-button">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+              筛选<span id="catalog-filter-number" hidden></span>
+            </button>
+            <div class="catalog-view-switch" role="group" aria-label="任务视图">
+              <button type="button" id="catalog-list-mode" aria-pressed="true" aria-controls="catalog-tasks">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11"/></svg>列表
+              </button>
+              <button type="button" id="catalog-board-mode" aria-pressed="false" aria-controls="catalog-board">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16m6-16v16"/></svg>看板
+              </button>
+            </div>
+          </div>
+          <div class="catalog-filters" id="catalog-filter-fields" hidden>
+            <div class="field"><label for="catalog-status">范围</label>
+              <select id="catalog-status">
+                <option value="open">未完成</option><option value="all">所有任务</option><option value="attention">需要处理</option>
+                <option value="inbox">待安排</option><option value="upcoming">接下来</option><option value="completed">已完成</option><option value="archived">已归档</option>
+              </select>
+            </div>
+            <div class="field"><label for="catalog-list">清单</label><select id="catalog-list"></select></div>
+            <div class="field"><label for="catalog-priority">优先级</label>
+              <select id="catalog-priority"><option value="">全部</option><option value="high">高</option><option value="medium">中</option><option value="normal">普通</option></select>
+            </div>
+            <div class="field"><label for="catalog-sort">排序</label>
+              <select id="catalog-sort"><option value="deadline">截止优先</option><option value="priority">高优先级优先</option><option value="plan">计划日期</option><option value="created">最近创建</option></select>
+            </div>
+            <div class="catalog-list-hint" id="catalog-list-hint" hidden>
+              <p>用清单区分「学习」和「生活」等任务。</p>
+              <button class="text-button" id="catalog-list-create" type="button" aria-haspopup="dialog" aria-controls="list-dialog">新建清单</button>
+            </div>
+          </div>
+          <div class="catalog-toolbar">
+            <p id="catalog-count" role="status"></p>
+            <button class="text-button" id="catalog-clear" type="button" hidden>清除筛选</button>
+          </div>
+          <div class="catalog-goal-filter" id="catalog-goal-filter" hidden>
+            <span id="catalog-goal-label"></span>
+            <button class="text-button" id="catalog-goal-clear" type="button">清除目标筛选</button>
+          </div>
+          <div id="bulk-tasks"></div>
+          <ul class="task-list" id="catalog-tasks"></ul>
+          <div id="catalog-board" hidden aria-label="任务看板"></div>
+          <button class="secondary-button catalog-more" id="catalog-more" type="button" hidden>显示更多</button>
+        </div>
+      </section>
+
+      <section class="view" id="week-view" aria-labelledby="week-title" hidden>
+        <header class="view-header week-header">
+          <div class="today-identity">
+            <h1 id="week-title">日历</h1>
+            <p id="week-range"></p>
+          </div>
+          <div class="week-controls" role="group" aria-label="切换日历日期">
+            <button class="secondary-button" id="week-previous" type="button" aria-label="上一周"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+            <button class="secondary-button" id="week-current" type="button">返回今天</button>
+            <button class="secondary-button" id="week-next" type="button" aria-label="下一周"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+            <div class="calendar-modes" role="group" aria-label="日历视图">
+              <button class="secondary-button" id="calendar-week" type="button" aria-pressed="true">周</button>
+              <button class="secondary-button" id="calendar-month" type="button" aria-pressed="false">月</button>
+            </div>
+          </div>
+        </header>
+        <div class="week-days" id="week-days" aria-label="一周的任务"></div>
+          <section id="mobile-agenda" aria-label="当天任务"></section>
+        <div class="month-panel panel" id="month-panel" hidden>
+          <div class="month-grid" id="month-days" aria-label="月历"></div>
+          <div class="month-details task-panel" aria-labelledby="month-date">
+            <div class="panel-heading"><h2 id="month-date"></h2><button class="text-button" id="month-add" type="button">在这天添加</button></div>
+            <ul class="task-list" id="month-tasks"></ul>
+          </div>
+        </div>
+        <section class="panel task-panel" id="time-blocks-calendar" aria-label="当天日程"></section>
+      </section>
+
+      <section class="view" id="review-view" aria-labelledby="review-title" hidden>
+        <header class="view-header review-page-header">
+          <div class="today-identity">
+            <h1 id="review-title">复盘</h1>
+            <p id="review-date"></p>
+          </div>
+          <button class="secondary-button" id="export-open" type="button" aria-haspopup="dialog" aria-controls="export-dialog"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>导出记录</button>
+        </header>
+        <div class="review-layout review-start">
+          <section class="panel journal-panel" id="journal-panel" aria-label="复盘笔记"></section>
+          <section class="panel review-card review-card-next" aria-labelledby="review-next-title">
+            <div class="review-card-heading">
+              <h2 id="review-next-title">明日安排</h2>
+              <span class="review-range" id="review-next-date"></span>
+            </div>
+            <div id="review-next"></div>
+            <div id="coach-plan"></div>
+          </section>
+        </div>
+        <div class="review-tools">
+          <section class="panel" id="growth-trends" aria-label="成长趋势"></section>
+          <section class="panel goals-panel" id="goals-panel" aria-label="目标进度"></section>
+        </div>
+        <div class="review-layout">
+          <section class="panel review-card" aria-labelledby="review-week-title">
+            <div class="review-card-heading">
+              <h2 id="review-week-title">本周复盘</h2>
+              <span class="review-range" id="review-week-range" aria-live="polite"></span>
+            </div>
+            <div class="review-week-controls" role="group" aria-label="切换复盘周次">
+              <button class="text-button" id="review-week-previous" type="button">上一周</button>
+              <button class="text-button" id="review-week-current" type="button">回到本周</button>
+              <button class="text-button" id="review-week-next" type="button">下一周</button>
+            </div>
+            <div id="review-week"></div>
+          </section>
+          <section class="panel review-card" aria-labelledby="review-time-title">
+            <div class="review-card-heading"><h2 id="review-time-title">预计与实际用时</h2></div>
+            <div id="review-time"></div>
+          </section>
+        </div>
+      </section>
+    </main>
+    <div class="completion-notice" id="completion-notice" hidden>
+      <span class="completion-mark"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 13 5 5L20 6"/></svg></span>
+      <span id="completion-text" role="status"></span>
+      <button type="button" id="completion-undo">撤销</button>
+      <button type="button" id="completion-dismiss" aria-label="关闭完成提示"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+    </div>
+  </div>
+
+  <dialog class="task-dialog" id="task-dialog" aria-labelledby="task-dialog-title">
+    <form id="task-edit-form">
+      <h2 id="task-dialog-title">编辑任务</h2>
+      <div class="field">
+        <label for="edit-title">任务名称</label>
+        <input id="edit-title" name="title" type="text" maxlength="240" required>
+      </div>
+      <div class="field">
+        <div class="field-heading">
+          <label for="edit-date">计划日期</label>
+          <button class="text-button" id="edit-clear-date" type="button">移回待安排</button>
+        </div>
+        <input id="edit-date" name="plannedDate" type="date">
+      </div>
+      <label class="field" id="edit-start-field" hidden>开始时间（可选，默认 30 分钟）
+        <input type="time" id="edit-start">
+      </label>
+      <div class="field" id="edit-goal-field" hidden>
+        <label for="edit-goal">关联目标</label>
+        <select id="edit-goal" name="goalId"></select>
+      </div>
+      <details class="edit-planning-details" id="edit-planning-details">
+        <summary>截止、耗时和重复</summary>
+        <div class="edit-planning-fields">
+          <div class="field">
+            <label for="edit-due">截止日期</label>
+            <input id="edit-due" name="dueDate" type="date">
+          </div>
+          <div class="field">
+            <label for="edit-due-time">截止时间</label>
+            <input id="edit-due-time" name="dueTime" type="time">
+          </div>
+          <div class="field">
+            <label for="edit-estimate">预估耗时（分钟）</label>
+            <input id="edit-estimate" name="estimateMinutes" type="number" min="1" max="720" step="1" inputmode="numeric">
+            <div id="coach-estimate"></div>
+          </div>
+          <div class="field">
+            <label for="edit-actual">实际耗时（分钟）</label>
+            <input id="edit-actual" name="actualMinutes" type="number" min="1" max="1440" step="1" inputmode="numeric">
+          </div>
+          <div class="field">
+            <label for="edit-repeat">重复</label>
+            <select id="edit-repeat" name="repeat" aria-describedby="edit-repeat-help">
+              <option value="none">不重复</option>
+              <option value="daily">每天</option>
+              <option value="weekdays">每个工作日</option>
+              <option value="weekly">每周</option>
+              <option value="monthly">每月</option>
+            </select>
+            <small id="edit-repeat-help">完成后会生成下一次任务。</small>
+          </div>
+        </div>
+      </details>
+      <details class="edit-planning-details" id="edit-task-details">
+        <summary>清单、优先级和备注</summary>
+        <div class="edit-planning-fields">
+          <div class="field">
+            <label for="edit-list">清单</label>
+            <input id="edit-list" name="list" type="text" list="edit-list-options" maxlength="80" placeholder="选择或输入清单名" aria-describedby="edit-list-hint">
+            <datalist id="edit-list-options"></datalist>
+            <small id="edit-list-hint">留空会归入「未分类」。</small>
+          </div>
+          <div class="field">
+            <label for="edit-priority">优先级</label>
+            <select id="edit-priority" name="priority">
+              <option value="normal">普通</option>
+              <option value="medium">中</option>
+              <option value="high">高</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="edit-notes">备注</label>
+            <textarea id="edit-notes" name="notes" rows="3" maxlength="2000"></textarea>
+          </div>
+        </div>
+      </details>
+          <div id="coach-split"></div>
+          <div id="coach-audit"></div>
+          <details class="edit-planning-details edit-checklist" id="edit-checklist-details">
+        <summary>子任务清单<span class="edit-checklist-count" id="edit-checklist-count"></span></summary>
+        <ul class="edit-checklist-items" id="edit-checklist-items" aria-label="子任务清单"></ul>
+        <button class="text-button" id="edit-checklist-add" type="button">＋ 添加子任务</button>
+        <small class="edit-checklist-limit" id="edit-checklist-limit" hidden>最多可添加 30 个子任务。</small>
+        <template id="edit-checklist-template">
+          <li class="edit-checklist-item">
+            <input type="checkbox" class="edit-checklist-completed">
+            <input type="text" class="edit-checklist-title" maxlength="240" placeholder="输入子任务">
+            <button class="text-button edit-checklist-remove" type="button">移除</button>
+          </li>
+        </template>
+      </details>
+      <p class="form-message" id="edit-message" role="status"></p>
+      <div class="dialog-actions edit-task-actions">
+        <button class="text-button edit-archive" id="edit-archive" type="button" hidden>归档任务</button>
+        <button class="secondary-button" id="edit-cancel" type="button">取消</button>
+        <button class="primary-button" id="edit-save" type="submit">保存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="task-dialog export-dialog" id="export-dialog" aria-labelledby="export-title">
+    <header class="panel-heading">
+      <h2 id="export-title">导出记录</h2>
+      <button class="text-button" id="export-close" type="button">关闭</button>
+    </header>
+    <div class="export-options">
+      <a id="export-week" href="/api/export?format=xlsx" download>
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 9h18M3 15h18M10 9v12"/></svg>
+        <span>下载复盘表（Excel）<small id="export-period"></small></span>
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+      </a>
+      <p>首页汇总所选周，第二页包含全部任务和备注。分享前请检查明细。</p>
+      <a class="secondary-button" href="/api/export?format=csv" download>下载任务表（CSV）</a>
+      <p>包含任务、计划、截止和用时，可用 Excel 打开。</p>
+      <a class="secondary-button" href="/api/export?format=json" download>下载个人记录（JSON）</a>
+      <p>包含任务、清单、目标、习惯、专注（含自由专注）、复盘笔记、时间预算、任务模板、学习复习、日程及资料夹记录。</p>
+    </div>
+  </dialog>
+
+  <dialog class="task-dialog list-dialog" id="list-dialog" aria-labelledby="list-manager-title" aria-describedby="list-manager-description">
+    <header class="panel-heading list-dialog-heading">
+      <h2 id="list-manager-title">清单管理</h2>
+      <button class="text-button" id="list-close" type="button">关闭</button>
+    </header>
+    <p id="list-manager-description">把同一门课、同一个项目或同一类事务的任务放在一起，方便集中查看。</p>
+    <form class="list-create" id="list-create-form">
+      <div class="field">
+        <label for="list-name">清单名称</label>
+        <input id="list-name" name="name" type="text" placeholder="例如：课程作业" maxlength="80" autocomplete="off" required>
+      </div>
+      <button class="primary-button" id="list-create-save" type="submit">新建清单</button>
+    </form>
+    <p class="form-message list-message" id="list-message" role="status" hidden></p>
+    <ul class="list-manager" id="list-manager"></ul>
+  </dialog>
+
+  <dialog class="task-dialog focus-dialog" id="focus-dialog" aria-labelledby="focus-title">
+    <header class="panel-heading">
+      <h2 id="focus-title">专注计时</h2>
+      <button class="text-button" id="focus-hide" type="button" aria-label="收起专注计时">收起</button>
+    </header>
+    <p class="focus-task-title" id="focus-task-title"></p>
+    <p class="focus-time focus-time-large" id="focus-time" aria-hidden="true"></p>
+    <p class="focus-status" id="focus-status" role="status"></p>
+    <div class="field" id="focus-duration-field"><label for="focus-duration">这次专注（分钟）</label><input id="focus-duration" type="number" min="1" max="180" inputmode="numeric" value="25"></div>
+    <p class="form-message" id="focus-message" role="status"></p>
+    <div class="focus-actions">
+      <button class="text-button" id="focus-discard" type="button">取消这次</button>
+      <button class="secondary-button" id="focus-log" type="button" hidden>记录用时</button>
+      <button class="primary-button" id="focus-toggle" type="button">开始</button>
+    </div>
+  </dialog>
+
+  <dialog class="planner-dialog" id="planner-dialog" aria-labelledby="planner-title">
+    <form id="planner-form">
+      <header class="planner-heading">
+        <div>
+          <h2 id="planner-title">帮我安排</h2>
+          <p id="planner-intro">根据截止时间和今天剩下的时间生成草稿。</p>
+        </div>
+        <button class="secondary-button planner-close" id="planner-close" type="button" aria-label="关闭安排窗口"><span aria-hidden="true">×</span></button>
+      </header>
+
+      <div class="planner-body">
+        <fieldset class="planner-stage" id="planner-inputs" aria-label="安排输入">
+          <div class="field">
+            <label for="planner-text">要安排的任务</label>
+            <textarea id="planner-text" rows="5" maxlength="20000" aria-describedby="planner-text-hint" placeholder="周五 20:00 前交实验报告，预计 45 分钟
+今晚复习英语 30 分钟"></textarea>
+            <small id="planner-text-hint">可粘贴通知、用自己的话写，或只重排今天的任务。</small>
+          </div>
+          <div class="field">
+            <label for="planner-budget">今天还剩多少时间</label>
+            <div class="planner-budget-input">
+              <input id="planner-budget" type="number" min="0" max="1440" step="1" inputmode="numeric" placeholder="90" aria-describedby="planner-budget-hint">
+              <span aria-hidden="true">分钟</span>
+            </div>
+            <small id="planner-budget-hint">可留空，先从原文识别，默认 90 分钟。</small>
+          </div>
+          <label class="planner-check" for="planner-include">
+            <input id="planner-include" type="checkbox" checked>
+            <span>一并安排今天未完成的任务</span>
+          </label>
+          <label class="planner-check" for="planner-include-attention" id="planner-attention-field" hidden>
+            <input id="planner-include-attention" type="checkbox">
+            <span id="planner-attention-label">也安排需要处理的任务</span>
+          </label>
+        </fieldset>
+
+        <fieldset class="planner-stage" id="planner-preview" aria-label="安排草稿" hidden disabled>
+          <div class="planner-summary" role="status" id="planner-summary"></div>
+          <div class="slot-plan">
+            <label><input type="checkbox" id="slot-enable"> 排入今日日程</label>
+            <div id="slot-range" hidden>
+              <div class="slot-hours">
+                <label>最早开始<input type="time" id="slot-start" value="08:00" required></label>
+                <label>最晚结束<input type="time" id="slot-end" value="22:00" required></label>
+                <button type="button" class="text-button" id="slot-read">刷新空档</button>
+              </div>
+              <p role="status" id="slot-note"></p>
+            </div>
+          </div>
+          <p class="planner-preview-hint">取消勾选可跳过该项。计划日期留空会放进「待安排」。</p>
+          <ol class="planner-items" id="planner-items" role="list"></ol>
+        </fieldset>
+      </div>
+
+      <footer class="planner-footer">
+        <p class="form-message" id="planner-message" role="status"></p>
+        <div class="planner-actions" id="planner-input-actions">
+          <div class="planner-model" id="planner-model" hidden>
+            <button class="text-button" id="planner-interpret" type="button" aria-describedby="planner-model-hint">用 AI 读这段文字</button>
+            <small id="planner-model-hint">仅把这段文字发给已配置的模型。</small>
+          </div>
+          <button class="primary-button" id="planner-suggest" type="submit">生成安排草稿</button>
+        </div>
+        <div class="planner-actions" id="planner-preview-actions" hidden>
+          <button class="secondary-button" id="planner-back" type="button">修改输入</button>
+          <button class="secondary-button" id="planner-regenerate" type="button" hidden>重新生成草稿</button>
+          <button class="primary-button" id="planner-apply" type="button">确认安排</button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+</body>
+</html>

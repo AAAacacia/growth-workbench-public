@@ -1,0 +1,79 @@
+/* Clear timer controls with deliberate, functional movement only. */
+.focus-dialog .focus-task-title {
+  margin-block: 6px 13px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.focus-dial {
+  --focus-progress: 0%;
+  --dial-fill: var(--primary);
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  width: min(210px, 75vw, 100%);
+  aspect-ratio: 1;
+  margin: 12px auto 6px;
+  padding: 8px;
+  border-radius: 50%;
+  background: conic-gradient(var(--dial-fill) var(--focus-progress), #dfdee6 0);
+}
+.focus-dial::before {
+  position: absolute;
+  z-index: -1;
+  inset: 8px;
+  border-radius: 50%;
+  background: var(--surface);
+  content: "";
+}
+.focus-dial[data-phase="rest"] { --dial-fill: var(--gold, #a98551); }
+.focus-dial-content { display: grid; justify-items: center; gap: 8px; min-width: 0; }
+.focus-dialog .focus-dial .focus-time-large {
+  margin: 0;
+  color: var(--primary-hover);
+  font-size: clamp(2.3rem, 10vw, 3.35rem);
+  line-height: 1;
+  letter-spacing: -.06em;
+}
+.focus-dial[data-phase="rest"] .focus-time-large { color: var(--gold-ink, #70572e); }
+.focus-dial-caption { color: var(--muted); font-size: .8125rem; letter-spacing: .08em; }
+.focus-progress-text {
+  min-height: 1.35em;
+  margin-block: 10px 4px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  font-size: .8125rem;
+  line-height: 1.4;
+  text-align: center;
+}
+.focus-dialog .focus-status { margin-block: 6px 12px; }
+.focus-dialog #focus-duration-field,
+.focus-dialog .focus-free-title-field { width: 100%; margin: 12px auto; }
+.focus-presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.focus-preset {
+  min-height: 42px;
+  padding: 7px 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--ink);
+  font-size: .875rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.focus-preset:hover { border-color: var(--primary); background: var(--green-soft); }
+.focus-preset[aria-pressed="true"] { border-color: var(--primary); background: var(--green-soft); color: var(--primary-hover); box-shadow: inset 0 0 0 1px var(--primary); }
+.focus-custom-duration { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.focus-custom-caption { color: var(--muted); font-size: .8125rem; }
+.focus-dialog .focus-custom-duration input { width: min(120px, 55%); min-height: 42px; text-align: end; }
+.focus-dialog .focus-actions { margin-top: 13px; }
+.focus-bar[data-phase="rest"] { border-color: #d7c6a5; background: #f6f0e2; color: #70572e; }
+@media (max-width: 370px) {
+  .focus-presets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .focus-dial { width: 156px; }
+  .focus-dialog .focus-dial .focus-time-large { font-size: 2.3rem; }
+}
+@media (forced-colors: active) {
+  .focus-dial { border: 2px solid CanvasText; }
+  .focus-preset[aria-pressed="true"] { border: 2px solid Highlight; }
+}

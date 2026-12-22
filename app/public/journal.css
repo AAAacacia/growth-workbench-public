@@ -1,0 +1,113 @@
+.journal-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 54px;
+  padding: 10px var(--panel-padding);
+  border-radius: var(--radius);
+  color: var(--muted);
+  cursor: pointer;
+  font-size: .875rem;
+  list-style: none;
+}
+
+.journal-summary::-webkit-details-marker { display: none; }
+
+.journal-summary::after {
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  border-right: 2px solid var(--primary);
+  border-bottom: 2px solid var(--primary);
+  transform: translateY(-2px) rotate(45deg);
+  content: '';
+}
+
+.journal-disclosure[open] > .journal-summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
+
+.journal-title {
+  color: var(--ink);
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.journal-body {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  padding: 0 var(--panel-padding) var(--panel-padding);
+}
+
+.journal-date-controls, .journal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.journal-date-field { flex: 0 1 150px; }
+.journal-date-field input { min-height: 44px; }
+.journal-form { display: grid; min-width: 0; gap: 11px; }
+.journal-form textarea { min-height: 84px; }
+.journal-panel button:disabled { cursor: default; }
+
+.journal-status {
+  min-width: 0;
+  color: var(--muted);
+  font-size: .875rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.journal-status:empty { display: none; }
+.journal-status-error { color: var(--danger); }
+
+.journal-comparison {
+  min-width: 0;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--field);
+}
+
+.journal-comparison > summary {
+  min-height: 44px;
+  padding-block: 10px;
+  color: var(--primary-hover);
+  font-size: .875rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.journal-comparison-body {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 12px;
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.journal-comparison-label { margin-bottom: 4px; font-weight: 650; }
+
+.journal-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 440px) {
+  .journal-date-controls { gap: 6px; }
+  .journal-date-field { flex: 1 1 120px; }
+  .journal-date-controls .secondary-button { padding-inline: 8px; }
+  .journal-actions .journal-status { flex-basis: 100%; }
+}

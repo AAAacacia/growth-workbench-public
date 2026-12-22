@@ -1,0 +1,5 @@
+.data/
+.hosted-data/
+.env
+.env.*
+!.env.example

@@ -1,0 +1,85 @@
+.resources-dialog { width: min(calc(100% - 24px), 540px); }
+.resources-heading { margin-bottom: 12px; }
+.resources-heading .text-button { flex: 0 0 auto; min-height: 44px; }
+
+#resources-manager, .resources-list {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+}
+.resources-muted, .resources-status {
+  color: var(--muted);
+  font-size: .8125rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.resources-status:not(:empty) { margin-top: 13px; }
+.resources-status-error { color: var(--danger); }
+.resources-list:empty, .resources-status:empty { display: none; }
+
+.resources-tools, .resources-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 11px;
+}
+.resources-tools .text-button, .resources-row-actions .text-button { min-width: 44px; min-height: 44px; }
+.resources-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 9px;
+}
+.resources-view-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.resources-view-switch button { font-size: .875rem; white-space: normal; }
+.resources-view-switch button[aria-pressed="true"] {
+  border-color: #9491a4;
+  background: var(--green-soft);
+  color: var(--primary-hover);
+}
+.resources-list { margin: 0; padding: 0; list-style: none; }
+.resources-row {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+  padding: 11px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--field);
+}
+.resources-row-info { display: grid; gap: 5px; min-width: 0; }
+.resources-row-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.resources-row-heading h3 {
+  min-width: 0;
+  color: var(--ink);
+  font-size: .9375rem;
+  font-weight: 650;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.resources-tag {
+  max-width: 100%;
+  padding: 2px 7px;
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  background: var(--green-soft);
+  color: var(--primary-hover);
+  font-size: .75rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.resources-link, .resources-note {
+  font-size: .8125rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.resources-link { width: fit-content; max-width: 100%; color: var(--primary-hover); text-underline-offset: 2px; }
+.resources-note { color: var(--ink); white-space: pre-wrap; }
+.resources-row-actions .secondary-button { color: var(--primary-hover); }
+
+@media (max-width: 390px) {
+  .resources-filters { grid-template-columns: minmax(0, 1fr); }
+}

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>成长工作台 · 随身版</title>
+<style>
+*{box-sizing:border-box}
+body{max-width:740px;margin:auto;padding:5vh 16px;color:#242442;background:#f4f5fc;font:16px/1.6 system-ui,sans-serif}
+header,form,article{padding:20px;border-radius:20px;margin-bottom:15px;background:white;box-shadow:0 6px 25px #26245208}
+header{color:white;background:linear-gradient(125deg,#212349,#5441a6);padding:24px}
+h1{font-size:26px;margin:0 0 18px}
+progress{display:block;width:100%;height:9px;margin-top:12px;border:0;border-radius:8px;overflow:hidden;background:#ffffff33;accent-color:#c9c4ff}
+progress::-webkit-progress-bar{background:#ffffff33}
+progress::-webkit-progress-value{background:#c9c4ff}
+input,button,textarea{min-width:0;max-width:100%;border:1px solid #dddfea;border-radius:11px;padding:10px;font:inherit;color:inherit;background:white}
+input,textarea{display:block;width:100%}
+label,small,footer{font-size:14px;color:#646580}
+label{display:block;margin:9px 0}
+label input,label textarea{font-size:16px;margin-top:4px}
+button,summary,input[type=checkbox]{cursor:pointer;color:#5947ad}
+button{background:#f1efff;border:0;padding:9px 16px;flex-shrink:0}
+button:hover{filter:brightness(.94)}
+button[type=submit]{background:#5947c7;color:white;margin-left:auto}
+.row{display:flex;align-items:center;gap:10px}
+.row>label{flex:1;min-width:0}
+summary{padding:10px 0}
+article{padding:15px;overflow-wrap:anywhere}
+article label{display:flex;align-items:center;gap:10px;margin:0;color:inherit;font-size:17px}
+input[type=checkbox]{width:21px;height:21px;flex-shrink:0;accent-color:#5745c3;margin:0}
+input:checked+span{text-decoration:line-through;color:#808099}
+article>label{margin:10px 0 0 31px;font-size:15px}
+article small{display:block;margin-left:31px;white-space:pre-wrap}
+footer{text-align:center}
+#warning{color:#ac3528}
+@media(max-width:460px){form{padding:14px}form>.row:last-child{flex-wrap:wrap}details{width:100%}}
+</style>
+<header><h1>成长工作台</h1><div id="count" aria-live="polite"></div><progress id="meter" value="0"></progress></header>
+<p role="alert" id="warning"></p>
+<form id="entry" autocomplete="off">
+<input name="task" required placeholder="接下来想完成什么？" aria-label="任务名称">
+<div class="row"><label>日期<input type="date" name="day"></label><label>时间<input type="time" name="hour"></label></div>
+<details><summary>详细模式</summary>
+<label>关联目标<input name="goal" list="goals"></label><datalist id="goals"></datalist>
+<label>所属清单<input name="group" list="groups"></label><datalist id="groups"></datalist>
+<label>步骤 · 每行一步<textarea rows="3" name="steps"></textarea></label>
+<label>备注<textarea name="memo"></textarea></label>
+</details>
+<div class="row"><button type="button" hidden id="cancel">取消编辑</button><button type="submit" id="save">添加任务</button></div>
+</form>
+<section id="items"></section>
+<footer>随身版 · 数据仅存在当前浏览器，转发文件不含任务。清除浏览器数据可能丢失记录。</footer>
+<script>
+'use strict'
+const $=id=>document.getElementById(id), form=$('entry'), fields=form.elements
+const key='growth-portable-1'
+let tasks=[],editing=null,blocked=false
+function warn(){$('warning').textContent='本机存储不可用，当前更改仅在本页有效，请在关闭前另行记录。'}
+try{tasks=JSON.parse(localStorage.getItem(key)||'[]');if(!Array.isArray(tasks))throw Error()}
+catch{blocked=true;tasks=[];warn()}
+function reset(){
+ editing=null;form.reset();form.querySelector('details').open=false
+ $('save').textContent='添加任务';$('cancel').hidden=true
+}
+$('cancel').onclick=reset
+function edit(t){
+ editing=t
+ for(const f of new FormData(form).keys())fields[f].value=f==='steps'?t.steps.map(s=>s.name).join('\n'):t[f]
+ form.querySelector('details').open=true
+ $('save').textContent='保存修改';$('cancel').hidden=false
+ form.scrollIntoView();fields.task.focus()
+}
+form.onsubmit=e=>{
+ e.preventDefault()
+ const t=Object.fromEntries(new FormData(form))
+ t.task=t.task.trim()
+ if(!t.task){fields.task.focus();return}
+ const old=editing?[...editing.steps]:[]
+ t.steps=t.steps.split('\n').map(s=>s.trim()).filter(Boolean).map(name=>{
+  const i=old.findIndex(s=>s.name===name)
+  return i<0?{name,done:false}:old.splice(i,1)[0]
+ })
+ t.done=t.steps.length?t.steps.every(s=>s.done):editing?.done||false
+ if(editing)Object.assign(editing,t)
+ else tasks.unshift(t)
+ reset();render(true)
+}
+function add(p,tag,text=''){
+ const el=document.createElement(tag);el.textContent=text;p.append(el);return el
+}
+function check(p,obj,title,change){
+ const l=add(p,'label'),c=add(l,'input')
+ c.type='checkbox';c.checked=obj.done;add(l,'span',title)
+ c.onchange=()=>{obj.done=c.checked;change();render(true)}
+}
+function render(persist=false){
+ if(persist&&!blocked)try{localStorage.setItem(key,JSON.stringify(tasks));$('warning').textContent=''}catch{warn()}
+ const n=tasks.filter(t=>t.done).length
+ $('count').textContent='已完成 '+n+' / '+tasks.length+' 项任务'
+ $('meter').max=tasks.length||1;$('meter').value=n
+ for(const f of ['goal','group']){
+  const list=$(f+'s');list.replaceChildren()
+  for(const v of new Set(tasks.map(t=>t[f]).filter(Boolean)))add(list,'option').value=v
+ }
+ const box=$('items');box.replaceChildren()
+ if(!tasks.length)add(box,'p','还没有任务。写下第一件想做的事吧。')
+ for(const t of tasks){
+  const a=add(box,'article'),row=add(a,'div');row.className='row'
+  check(row,t,t.task,()=>t.steps.forEach(s=>s.done=t.done))
+  add(row,'button','编辑').onclick=()=>edit(t)
+  const k=t.steps.filter(s=>s.done).length
+  add(a,'small',[t.day,t.hour,t.goal&&'目标 '+t.goal,t.group&&'清单 '+t.group,t.steps.length&&'步骤 '+k+'/'+t.steps.length].filter(Boolean).join(' · '))
+  if(t.memo)add(a,'small',t.memo)
+  for(const s of t.steps)check(a,s,s.name,()=>t.done=t.steps.every(x=>x.done))
+ }
+}
+render()
+</script>
+</html>

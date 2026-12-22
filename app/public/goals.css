@@ -1,0 +1,118 @@
+.goals-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 54px;
+  padding: 10px var(--panel-padding);
+  border-radius: var(--radius);
+  color: var(--muted);
+  cursor: pointer;
+  font-size: .875rem;
+  list-style: none;
+}
+
+.goals-summary::-webkit-details-marker { display: none; }
+
+.goals-summary::after {
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  margin-inline-start: auto;
+  border-right: 2px solid var(--primary);
+  border-bottom: 2px solid var(--primary);
+  transform: translateY(-2px) rotate(45deg);
+  content: "";
+}
+
+.goals-disclosure[open] > .goals-summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
+
+.goals-title {
+  color: var(--ink);
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+#goals-count:empty { display: none; }
+
+.goals-body {
+  display: grid;
+  min-width: 0;
+  gap: 9px;
+  padding: 0 var(--panel-padding) var(--panel-padding);
+}
+
+#goals-create { justify-self: start; }
+
+.goals-list {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.goals-list:empty, .goals-status:empty { display: none; }
+
+.goals-row {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 10px 11px 2px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--field);
+}
+
+.goals-row-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.goals-row-details h3 {
+  font-size: .9375rem;
+  font-weight: 650;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.goals-muted, .goals-status {
+  color: var(--muted);
+  font-size: .8125rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.goals-status-error { color: var(--danger); }
+
+.goals-progress-label { font-variant-numeric: tabular-nums; }
+
+.goals-row .goals-progress { height: 7px; }
+
+.goals-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 5px;
+}
+
+.goals-actions .text-button {
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: 6px;
+}
+
+.goals-archive > summary {
+  display: list-item;
+  min-height: 44px;
+  padding-block: 10px;
+  color: var(--primary-hover);
+  font-size: .875rem;
+  font-weight: 650;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.goals-archive > summary:hover { text-decoration: underline; text-underline-offset: 3px; }

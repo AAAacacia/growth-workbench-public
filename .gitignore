@@ -1,0 +1,8 @@
+.data/
+.hosted-data/
+.env*
+*.sqlite*
+*.log
+*.xlsx
+*.csv
+node_modules/

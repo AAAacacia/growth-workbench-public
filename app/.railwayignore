@@ -1,0 +1,6 @@
+.data/
+.hosted-data/
+.env
+.env.*
+checks/
+*.cmd

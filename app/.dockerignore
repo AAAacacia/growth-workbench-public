@@ -1,0 +1,17 @@
+*
+!Dockerfile
+!server.mjs
+!ai-assistant.mjs
+!habit-store.mjs
+!journal-store.mjs
+!goal-store.mjs
+!budget-store.mjs
+!template-store.mjs
+!study-store.mjs
+!block-store.mjs
+!resource-store.mjs
+!free-focus-store.mjs
+!export-data.mjs
+!review-workbook.mjs
+!public/
+!public/**
