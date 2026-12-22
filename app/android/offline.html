@@ -27,6 +27,10 @@ nav button,nav button.active{background:none;border:0;font-weight:600}
 #filters button,.tools button{padding:8px 12px;font-size:14px}
 #filters [aria-pressed=true]{background:#dcd8ff;color:#362573}
 #filters input{flex:1}
+#agendaBar{display:flex;align-items:center;justify-content:space-between;margin:14px 0 6px}
+#agendaBar button{background:#5141ac;color:white;border:0;font-size:14px}
+#agendaBar strong{font-size:17px}
+#filters button{min-height:44px}
 [hidden]{display:none!important}
 .tools{margin:10px 0 0 30px}
 #undo{position:sticky;bottom:12px;background:#242442;color:white;border-radius:14px;padding:8px 14px;box-shadow:0 8px 18px #2223}
@@ -81,6 +85,17 @@ function refreshNote(){
 $('on').onchange=refreshNote
 $('note').oninput=()=>{notes[$('on').value]=$('note').value;$('saved').textContent=put('journal',notes)?'已保存到本机':'未保存'}
 const filters=document.createElement('div'),empty=document.createElement('p'),undo=document.createElement('div')
+const bar=document.createElement('div')
+bar.id='agendaBar';bar.hidden=true
+const heading=add(bar,'strong','当日日程'),toggle=add(bar,'button','＋ 添加日程')
+function expandForm(open){
+ form.hidden=!open
+ toggle.textContent=open?'收起':editing?'继续编辑':fields.task.value.trim()?'继续填写':'＋ 添加日程'
+ toggle.setAttribute('aria-expanded',String(open))
+}
+toggle.onclick=()=>{expandForm(form.hidden);if(!form.hidden)fields.task.focus()}
+const originalEdit=edit
+edit=t=>{if(page===1)expandForm(true);originalEdit(t)}
 filters.id='filters';undo.id='undo';undo.hidden=true
 $('items').before(filters,empty);$('items').after(undo)
 const tabs=[...nav.children]
@@ -102,6 +117,7 @@ function filter(){
    row.style.order=page===1?Number((t.hour||'99:99').replace(':','')):0
  })
  empty.textContent=rows.length&&!count?(page===1?'这一天没有匹配的任务。':'没有匹配的任务。'):''
+ heading.textContent=(day.value===today()?'今日日程':'当日日程')+' · '+count+' 项'
 }
 function toolbar(){
  filters.replaceChildren()
@@ -150,7 +166,15 @@ $('on').onchange=review
 tabs.forEach((b,i)=>b.onclick=()=>{
  const direction=i-page;page=i;nav.style.setProperty('--tab',i)
  tabs.forEach(t=>t.classList.toggle('active',b===t))
- extras.hidden=$('entry').hidden=$('items').hidden=empty.hidden=filters.hidden=i===2
+ extras.hidden=$('items').hidden=empty.hidden=filters.hidden=i===2
+ bar.hidden=i!==1
+ if(i===1){
+   nav.after(filters,bar,form,extras)
+   expandForm(false)
+ }else{
+   $('items').before(form,extras,filters)
+   form.hidden=i!==0
+ }
  $('items').style.display=i===2?'none':i===1?'flex':'block'
  $('log').hidden=i!==2
  if(i===2)review()
@@ -159,5 +183,10 @@ tabs.forEach((b,i)=>b.onclick=()=>{
    $(i===2?'log':'items').animate?.([{opacity:.35,transform:'translateX('+Math.sign(direction)*14+'px)'},{opacity:1,transform:'none'}],{duration:240,easing:'ease-out'})
 })
 fields.day.value=today()
-form.addEventListener('reset',()=>setTimeout(()=>{if(!editing)fields.day.value=page===1?day.value:today()},0))
+form.addEventListener('reset',()=>setTimeout(()=>{
+ if(!editing){
+   fields.day.value=page===1?day.value:today()
+   if(page===1)expandForm(false)
+ }
+},0))
 </script>

@@ -57,6 +57,7 @@ public class MainActivity extends Activity {
         root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
         setContentView(root);
         CLOUD=getPreferences(0).getString("server",CLOUD);
+        if(!CLOUD.isEmpty())getPreferences(0).edit().putString("server",CLOUD).apply();
         show(CLOUD.isEmpty()?0:getPreferences(0).getInt("mode",0));
         if(!getPreferences(0).getBoolean("intro13",false)){
             getPreferences(0).edit().putBoolean("intro13",true).apply();
@@ -220,8 +221,25 @@ public class MainActivity extends Activity {
             }catch(Exception e){toast("地址无效，请填写完整服务器根地址");}
           }).show();
     }
+    private void manual(){
+        WebView reader=new WebView(this);
+        reader.getSettings().setBlockNetworkLoads(true);
+        reader.getSettings().setAllowContentAccess(false);
+        reader.setWebViewClient(new WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){
+                return !"file".equals(r.getUrl().getScheme());
+            }
+        });
+        android.app.Dialog dialog=new android.app.Dialog(this,android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout column=new LinearLayout(this);column.setOrientation(LinearLayout.VERTICAL);
+        TextView back=tab("‹  返回工作台     ·     使用手册");
+        back.setTextColor(0xff5141ac);back.setOnClickListener(v->dialog.dismiss());
+        column.addView(back,-1,dp(50));column.addView(reader,new LinearLayout.LayoutParams(-1,0,1));
+        dialog.setContentView(column);dialog.setOnDismissListener(d->reader.destroy());
+        dialog.show();reader.loadUrl("file:///android_asset/guide.html");
+    }
     private void menu(){
-        new AlertDialog.Builder(this).setTitle("成长工作台  1.7.0").setItems(new String[]{"刷新当前页面","备份本地数据","使用说明","系统日历提醒","重看新手教程","检查更新","前往 GitHub 下载","配置云端地址"},(d,i)->{
+        new AlertDialog.Builder(this).setTitle("成长工作台  1.8.0").setItems(new String[]{"刷新当前页面","备份本地数据","使用手册","系统日历提醒","重看新手教程","检查更新","前往 GitHub 下载","配置云端地址"},(d,i)->{
             if(i==5)checkUpdate();
             if(i==6)downloads();
             if(i==7)configure();
@@ -233,7 +251,7 @@ public class MainActivity extends Activity {
                 startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                     .setType("application/json").putExtra(Intent.EXTRA_TITLE,"成长工作台-本地备份.json"),10);
             }
-            if(i==2)new AlertDialog.Builder(this).setMessage("本地可离线使用，记录只保存在本机，卸载或清除数据前请备份。云端连接完整版，使用云端账号和 AI。切换保留两个页面，不合并记录。").setPositiveButton("知道了",null).show();
+            if(i==2)manual();
         }).show();
     }
     @Override protected void onActivityResult(int req,int result,Intent data){

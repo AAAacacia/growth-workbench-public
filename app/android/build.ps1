@@ -12,6 +12,13 @@ $page=Get-Content "$PSScriptRoot\..\portable\index.html" -Raw
 $page=$page.Replace('随身版 · 数据仅存在当前浏览器，转发文件不含任务。清除浏览器数据可能丢失记录。','仅保存在本机 · 可在更多中备份').Replace('</html>',(Get-Content "$PSScriptRoot\offline.html" -Raw)+'</html>')
 $page=$page.Replace('else tasks.unshift(t)','else {t.id=crypto.randomUUID();tasks.unshift(t)}').Replace('crypto.randomUUID()',"(Date.now()+'-'+Math.random())")
 Set-Content "$assets\index.html" $page -Encoding utf8NoBOM
+$web=Join-Path $PSScriptRoot '..\public'
+$manual=Get-Content "$web\guide.html" -Raw
+foreach($style in 'styles','guide','premium'){
+ $manual=$manual.Replace('<link rel="stylesheet" href="/'+$style+'.css">','<style>'+(Get-Content "$web\$style.css" -Raw)+'</style>')
+}
+$manual=$manual -replace '(?s)<header class="guide-header">.*?</header>','' -replace '<a href="/">.*?</a>',''
+Set-Content "$assets\guide.html" $manual -Encoding utf8NoBOM
 Copy-Item "$PSScriptRoot\res" -Destination $work -Recurse
 Copy-Item "$PSScriptRoot\AndroidManifest.xml" -Destination $work
 Invoke-AndroidTool "$tools\aapt2.exe" compile --dir "$work\res" -o "$work\res.zip"
@@ -34,7 +41,7 @@ try{
  if(!(Test-Path $store)){
   Invoke-AndroidTool "$bin\keytool.exe" -genkeypair -alias workbench -keyalg RSA -keysize 3072 -validity 10000 -dname 'CN=Growth Workbench' -storetype PKCS12 -keystore $store '-storepass:env' GROWTH_SIGN
  }
- $apk=Join-Path $work 'GrowthWorkbench-1.7.0-android.apk'
+ $apk=Join-Path $work 'GrowthWorkbench-1.8.0-android.apk'
  Invoke-AndroidTool "$bin\java.exe" -jar "$tools\lib\apksigner.jar" sign --ks $store --ks-pass env:GROWTH_SIGN --out $apk "$work\aligned.apk"
  Invoke-AndroidTool "$bin\java.exe" -jar "$tools\lib\apksigner.jar" verify --verbose --print-certs $apk
  Invoke-AndroidTool "$tools\aapt2.exe" dump badging $apk|Select-Object -First 5
