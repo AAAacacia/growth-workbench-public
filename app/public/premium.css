@@ -1058,3 +1058,5 @@ body #workspace,body #manual {font-family:system-ui,"PingFang SC","Microsoft YaH
  @keyframes nav-select{0%{scale:.85}55%{scale:1.14;translate:0 -2px}100%{scale:1}}
  #edit-checklist-items>li:last-child{animation:soft-entry .22s ease-out}
 }
+
+.view-header:has(.cloud-shortcut){flex-wrap:wrap;gap:8px}.cloud-shortcut{min-height:40px;white-space:nowrap}#resources-links summary{cursor:pointer;padding:10px 0;font-weight:650}#resources-links p{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#resources-links a{flex:1;overflow-wrap:anywhere}#goals-info{display:block;line-height:1.6}#goals-info[hidden]{display:none}

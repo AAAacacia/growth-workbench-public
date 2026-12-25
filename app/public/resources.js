@@ -55,7 +55,7 @@ export function resourceInfo(resource) {
   return info;
 }
 
-export function installResources({ api, newId, useResource }) {
+export function installResources({ tasks=()=>[], api, newId, useResource }) {
   const mount = document.getElementById("resources-entry");
   const entry = mount.tagName === "BUTTON" ? mount : node("button", "secondary-button");
   if (entry !== mount) mount.append(entry);
@@ -69,12 +69,12 @@ export function installResources({ api, newId, useResource }) {
   dialog.setAttribute("aria-labelledby", "resources-heading");
   dialog.innerHTML = `
     <div class="panel-heading resources-heading">
-      <h2 id="resources-heading">资料夹</h2>
+      <h2 id="resources-heading">工具中心 · 资料夹</h2>
       <button type="button" class="text-button" id="resources-close">关闭</button>
     </div>
     <section id="resources-manager">
       <p class="resources-muted">收藏课程链接、文章和笔记；不必为每条资料创建任务。需要行动时再转为任务草稿。</p>
-      <div class="resources-tools">
+      <details id="resources-links"><summary>任务中的网址</summary><div></div></details><div class="resources-tools">
         <button type="button" class="primary-button" id="resources-create">添加资料</button>
         <button type="button" class="text-button" id="resources-refresh">刷新</button>
       </div>
@@ -208,6 +208,7 @@ export function installResources({ api, newId, useResource }) {
       const haystack = searchText([resource.title, resource.url, resource.note, resource.tag].join("\n"));
       return words.every((word) => haystack.includes(word));
     });
+    filtered.sort((a,b)=>Number(b.tag==="常用")-Number(a.tag==="常用"));
     let summary;
     if (resources === null) summary = loadError ? "暂时无法加载资料，请刷新重试。" : "正在加载资料…";
     else if (filtered.length) summary = `共 ${filtered.length} 条资料`;
@@ -304,7 +305,7 @@ export function installResources({ api, newId, useResource }) {
     form.reset();
     titleInput.setCustomValidity("");
     urlInput.setCustomValidity("");
-    byId("heading").textContent = "资料夹";
+    byId("heading").textContent = "工具中心 · 资料夹";
     announce(message);
     paint();
     if (dialog.open) (create.disabled ? close : create).focus({ preventScroll: true });
@@ -327,6 +328,20 @@ export function installResources({ api, newId, useResource }) {
 
   entry.addEventListener("click", () => {
     if (!context.user || !context.visible || writing || dialog.open) return;
+    const links=byId("links"),list=links.querySelector("div"),seen=new Set();
+    list.replaceChildren();links.open=false;
+    for(const task of tasks())for(const url of taskLinks(task.notes)){
+      if(seen.has(url))continue;
+      seen.add(url);
+      const row=node("p","resources-muted"),a=node("a","resources-link",task.title+" · "+new URL(url).hostname);
+      a.href=url;a.target="_blank";a.rel="noopener noreferrer";
+      const use=node("button","text-button","用于任务");
+      use.type="button";use.onclick=()=>{if(canAct()){dialog.close();useResource({title:task.title,url});}};
+      const add=node("button","text-button","收藏");
+      add.type="button";add.onclick=()=>{if(canAct()){showEditor();titleInput.value=task.title;urlInput.value=url;tagInput.value="常用";}};
+      row.append(a,use,add);list.append(row);
+    }
+    links.hidden=!seen.size;
     dialog.showModal();
     if (editor) {
       paint();

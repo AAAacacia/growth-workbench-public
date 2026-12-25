@@ -1592,7 +1592,7 @@ bulkTasks = installBulkTasks({
   undoBatch: (id) => savePlan("undo", { id }),
   rerender: renderCatalog,
 });
-goalsPanel = installGoals({ newId: createTaskId, save: saveGoal, viewTasks: openGoalTasks });
+goalsPanel = installGoals({ api:featureApi, newId: createTaskId, save: saveGoal, viewTasks: openGoalTasks });
 timeBudget = installTimeBudget({ api: featureApi, onBudgetChange: () => planner?.refreshBudget() });
 templates = installTemplates({
   api: featureApi, newId: createTaskId,
@@ -1615,7 +1615,7 @@ function useResource(resource) {
     : resource.note || "";
   openEditor({ draft: true, id: createTaskId(), title: resource.title, plannedDate: state.day, notes, list: "" });
 }
-resources = installResources({ api: featureApi, newId: createTaskId, useResource });
+resources = installResources({ tasks:()=>state.tasks, api: featureApi, newId: createTaskId, useResource });
 function jumpPanel(view, id) {
   if (view === "today") selectPlanDay(state.day);
   showView(view);
@@ -1695,6 +1695,17 @@ for(const [id,description] of Object.entries({today:"时间预算、习惯与复
     toggle.textContent=shown?"收起进阶功能":"进阶 · "+description;
   };
   page.querySelector(".view-header").after(toggle);
+}
+for(const [view,id,label] of [["tasks","cloud-tools","工具中心"],["review","cloud-goals","长期目标"]]){
+  const page=byId(view+"-view"), shortcut=element("button","secondary-button cloud-shortcut",label);
+  shortcut.type="button";shortcut.id=id;
+  page.querySelector(".view-header").append(shortcut);
+  shortcut.onclick=()=>{
+    if(view==="tasks")return byId("resources-entry").querySelector("button").click();
+    if(!page.classList.contains("expanded-tools"))page.querySelector(".mobile-tools-toggle").click();
+    const target=page.querySelector(".goals-disclosure");
+    target.open=true;target.scrollIntoView({block:"start"});target.querySelector("summary").focus({preventScroll:true});
+  };
 }
 const themeButton=byId("theme-switch");
 function theme(dark){

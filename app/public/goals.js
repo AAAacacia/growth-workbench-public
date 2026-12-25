@@ -15,9 +15,9 @@ export function stagePlan(title,start,end){
     plannedDate:new Date(first+86400000*Math.round(span*i/Math.max(1,slots.length-1))).toISOString().slice(0,10)
   }));
 }
-function stageEditor(box,title,start,end){
+function stageEditor(box,title,start,end,plan){
   box.replaceChildren();
-  const stages=stagePlan(title,start,end);
+  const stages=plan??stagePlan(title,start,end);
   if(!stages.length){box.textContent='请填写目标名称，截止日期选今天或以后。';return false;}
   const hint=document.createElement('small');
   hint.textContent='建议计划 · 可直接修改或移除。确认后生成普通任务，不占用固定时段。';
@@ -63,7 +63,7 @@ function countProgress(tasks) {
   return counts;
 }
 
-export function installGoals({ newId, save, viewTasks }) {
+export function installGoals({ api, newId, save, viewTasks }) {
   const panel = document.getElementById("goals-panel");
   panel.innerHTML = `
     <details class="goals-disclosure">
@@ -96,6 +96,8 @@ export function installGoals({ newId, save, viewTasks }) {
           <input id="goals-date" type="date" min="0001-01-01" max="9999-12-31">
         </div>
         <button type="button" class="text-button" id="goals-preview">预览阶段计划</button>
+        <button type="button" class="secondary-button" id="goals-ai">AI 拆分目标</button>
+        <small id="goals-info">AI 仅发送目标名称与日期给 DeepSeek，预览后再保存。普通预览不使用 AI。</small>
         <div id="goals-stages"></div>
         <p class="form-message" id="goals-editor-message" role="alert"></p>
         <div class="dialog-actions">
@@ -127,7 +129,7 @@ export function installGoals({ newId, save, viewTasks }) {
   function openEditor(goal) {
     if (!canAct() || dialog.open) return;
     editor = { id: goal?.id ?? newId(), goal };
-    byId("preview").hidden=Boolean(goal);
+    byId("ai").hidden=byId("info").hidden=byId("preview").hidden=Boolean(goal);
     clearStages();
     byId("dialog-heading").textContent = goal ? "编辑目标" : "新建目标";
     titleInput.value = goal?.title ?? "";
@@ -265,17 +267,42 @@ export function installGoals({ newId, save, viewTasks }) {
 
   create.addEventListener("click", () => openEditor());
   const stages=byId("stages");
+  let revision=0;
   function clearStages(){
+    revision++;byId("ai").disabled=false;byId("ai").hidden=Boolean(editor?.goal);
+    editorMessage.textContent="";
     stages.replaceChildren();byId("save").textContent="保存目标";
     byId("preview").textContent="预览阶段计划";
   }
   for(const field of [titleInput,dateInput])field.addEventListener('input',clearStages);
   stages.onchange=()=>{if(!stages.querySelector('.stage-row'))clearStages();};
+  byId("ai").onclick=async()=>{
+    if(pending||!canAct()||!dialog.open||editor?.goal)return;
+    const title=titleInput.value.trim(),end=dateInput.value,start=context.today;
+    if(!stagePlan(title,start,end).length){editorMessage.textContent="请填名称和今天或以后的日期。";return;}
+    const draft=editor,version=++revision;
+    const valid=()=>dialog.open&&draft===editor&&version===revision&&!pending&&canAct();
+    byId("ai").disabled=true;editorMessage.textContent="正在生成阶段建议…";
+    try{
+      const config=await api("/api/coach");
+      if(!valid())return;
+      if(!config.enabled)throw Error();
+      const {parts}=await api("/api/coach","POST",{kind:"split",title:"长期目标："+title+"。从 "+start+" 到 "+end+"，按先后顺序安排可检查的里程碑"});
+      if(!valid())return;
+      const span=(Date.parse(end)-Date.parse(start))/86400000;
+      const plan=parts.map((part,i)=>({title:part,plannedDate:new Date(Date.parse(start)+86400000*Math.round(span*i/(parts.length-1))).toISOString().slice(0,10)}));
+      stageEditor(stages,title,start,end,plan);
+      byId("ai").hidden=true;byId("save").textContent="确认并加入任务";byId("preview").textContent="取消阶段计划";
+      editorMessage.textContent="AI 草稿 · 日期按剩余天数分配，请核对后再保存。";
+    }catch{if(valid())editorMessage.textContent="AI 暂不可用，可点「预览阶段计划」用规则生成。";}
+    finally{if(valid())byId("ai").disabled=false;}
+  };
   byId("preview").onclick=()=>{
     if(pending)return;
     if(stages.querySelector('.stage-row'))return clearStages();
+    clearStages();
     if(stageEditor(stages,titleInput.value,context.today,dateInput.value)){
-      byId("save").textContent="确认并加入任务";
+      byId("ai").hidden=true;byId("save").textContent="确认并加入任务";
       byId("preview").textContent="取消阶段计划";
     }
   };
