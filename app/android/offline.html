@@ -69,8 +69,35 @@ input:checked+span{color:#5b647b}
 if(tasks.some(t=>!t.id)&&!blocked){
  tasks.forEach(t=>t.id ||= Date.now()+'-'+Math.random());render(true)
 }
+const practice=''
+const destLabel=add(form.querySelector('details'),'label','快捷入口 · 网站或应用分享链接')
+const dest=add(destLabel,'input')
+dest.name='shortcut';dest.type='url';dest.placeholder='https://…';dest.maxLength=2000
+function validDestination(s){
+ try{
+  if(!/^https?:\/\/[^/?#]/i.test(s)||/[\s\\]/.test(s))return ''
+  const url=new URL(s)
+  if(!url.hostname||url.username||url.password)return ''
+  return url.href
+ }catch{return ''}
+}
+if(practice){
+ const use=add(form.querySelector('details'),'button','使用心眼子练习场')
+ use.type='button'
+ use.onclick=()=>{
+   if(dest.value&&dest.value!==practice&&!confirm('替换已有快捷入口？'))return
+   dest.value=practice;dest.setCustomValidity('')
+   if(!fields.task.value.trim())fields.task.value='心眼子练习'
+ }
+}
+dest.oninvalid=()=>form.querySelector('details').open=true
+dest.oninput=()=>dest.setCustomValidity('')
+form.addEventListener('reset',()=>dest.setCustomValidity(''))
 const originalSubmit=form.onsubmit
 form.onsubmit=e=>{
+ if(dest.value&&!validDestination(dest.value)){
+   e.preventDefault();dest.setCustomValidity('请填入不含账号密码的 HTTP 或 HTTPS 网址');dest.reportValidity();return
+ }
  if(fields.hour.value&&fields.day.value&&tasks.some(t=>t!==editing&&!t.done&&t.day===fields.day.value&&t.hour&&Math.abs(Date.parse(t.day+'T'+t.hour)-Date.parse(t.day+'T'+fields.hour.value))<1800000)&&!confirm('与其他任务的 30 分钟时段重叠，仍要安排吗？')){e.preventDefault();return}
  originalSubmit(e)
 }
@@ -111,7 +138,7 @@ function expandForm(open){
 }
 toggle.onclick=()=>{expandForm(form.hidden);if(!form.hidden)fields.task.focus()}
 const originalEdit=edit
-edit=t=>{if(page===1)expandForm(true);originalEdit(t)}
+edit=t=>{if(page===1)expandForm(true);dest.setCustomValidity('');originalEdit(t);dest.value=t.shortcut||''}
 filters.id='filters';undo.id='undo';undo.hidden=true
 $('items').before(filters,empty);$('items').after(undo)
 const tabs=[...nav.children]
@@ -153,6 +180,12 @@ function decorate(){
  const rows=[...$('items').querySelectorAll('article')]
  rows.forEach((row,i)=>{
    const t=tasks[i],tools=add(row,'div');tools.className='tools'
+   const url=validDestination(t.shortcut)
+   if(url){
+     const link=add(tools,'a',url===practice?'去练习 ↗':'打开 · '+new URL(url).host+' ↗')
+     link.href=url;link.rel='noreferrer noopener';link.title=url
+     link.style.cssText='color:#fff;background:#154f52;padding:9px 12px;border-radius:12px;text-decoration:none;font-weight:600;font-size:14px;overflow-wrap:anywhere'
+   }
    if(!t.done)add(tools,'button','移到明天').onclick=()=>{
      if(t===editing)return alert('请先结束编辑')
      const target=offset(today(),1)

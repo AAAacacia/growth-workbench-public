@@ -8,6 +8,14 @@ function node(tag, className, label) {
   return element;
 }
 
+export function taskShortcut(notes){
+  for(const line of String(notes||'').split(/\r?\n/)){
+    const href=safeLink(line.trim());
+    if(href)return href;
+  }
+  return '';
+}
+
 function safeLink(value) {
   if (!value) return "";
   try {

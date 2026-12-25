@@ -225,8 +225,10 @@ public class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest req){
                 String url=req.getUrl().toString();
                 if(allowed(url))return false;
-                if(!local&&req.hasGesture()&&url.startsWith("https://")){
-                    try{startActivity(new Intent(Intent.ACTION_VIEW,req.getUrl()));}catch(ActivityNotFoundException ignored){}
+                if(req.isForMainFrame()&&req.hasGesture()&&(url.startsWith("https://")||url.startsWith("http://"))
+                    &&req.getUrl().getUserInfo()==null&&req.getUrl().getHost()!=null){
+                    try{startActivity(new Intent(Intent.ACTION_VIEW,req.getUrl()).addCategory(Intent.CATEGORY_BROWSABLE));}
+                    catch(ActivityNotFoundException ignored){toast("请先安装可打开此链接的浏览器或应用");}
                 }
                 return true;
             }
@@ -343,7 +345,7 @@ public class MainActivity extends Activity {
         dialog.show();reader.loadUrl("file:///android_asset/guide.html");
     }
     private void menu(){
-        new AlertDialog.Builder(this).setTitle("成长工作台  1.9.0").setItems(new String[]{"刷新当前页面","备份本地数据","使用手册","系统日历提醒","重看新手教程","检查更新","前往 GitHub 下载","配置云端地址"},(d,i)->{
+        new AlertDialog.Builder(this).setTitle("成长工作台  1.9.1").setItems(new String[]{"刷新当前页面","备份本地数据","使用手册","系统日历提醒","重看新手教程","检查更新","前往 GitHub 下载","配置云端地址"},(d,i)->{
             if(i==5)checkUpdate();
             if(i==6)downloads();
             if(i==7)configure();

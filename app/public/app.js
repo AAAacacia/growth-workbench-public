@@ -11,7 +11,7 @@ import { installTimeBudget } from './time-budget.js';
 import { installTemplates } from './templates.js';
 import { installStudyReview } from './study-review.js';
 import { installTimeBlocks } from './time-blocks.js';
-import { installResources } from './resources.js';
+import { installResources, taskShortcut } from './resources.js';
 import { installQuickFinder, taskSearchFields } from './quick-finder.js';
 import { installTaskBoard } from './task-board.js';
 import { installGrowthTrends } from './trends.js';
@@ -354,6 +354,16 @@ function taskRow(task, { includeDate = false, allowFocus = false, selectBatch = 
   }
   content.append(name);
   const labels = element("div", "task-labels");
+  const href=!selectBatch&&taskShortcut(task.notes);
+  if(href){
+    const link=element("a","task-shortcut","打开 · "+new URL(href).host+" ↗");
+    link.href=href;
+    link.target="_blank";
+    link.rel="noopener noreferrer";
+    link.title=href;
+    link.addEventListener('click',event=>event.stopPropagation());
+    labels.append(link);
+  }
   if (priorityLabel[task.priority]) labels.append(element("span", `task-tag priority-${task.priority}`, priorityLabel[task.priority]));
   if (task.list) labels.append(element("span", "task-tag list-tag", task.list));
   const goal = findGoal(task.goalId);

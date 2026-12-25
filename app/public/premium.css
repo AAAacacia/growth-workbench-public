@@ -609,6 +609,7 @@ button, a[href], summary { touch-action: manipulation; }
 .task-list .task-content { display: flex; flex-wrap: wrap; gap: 5px 8px; align-items: center; }
 .task-list .task-content .task-name { flex: 1 1 100%; width: fit-content; font-size: 1rem; padding: 2px 0; font-weight: 580; }
 .task-list .task-labels { margin: 0; }
+.task-labels a.task-shortcut{display:inline-flex;align-items:center;min-height:36px;max-width:100%;padding:5px 11px;border-radius:10px;background:#d8f3eb;color:#135449;overflow-wrap:anywhere;text-decoration:none;font-size:.85rem;font-weight:650}
 .task-tag { padding: 1px 7px; font-size: .74rem; border-radius: 6px; background: #f0edfb; color: #5a4b9d; }
 .task-meta { font-size: .795rem; }
 .task-list .task-meta { color: #67687f; }
