@@ -19,6 +19,7 @@ foreach($style in 'styles','guide','premium'){
 }
 $manual=$manual -replace '(?s)<header class="guide-header">.*?</header>','' -replace '<a href="/">.*?</a>',''
 Set-Content "$assets\guide.html" $manual -Encoding utf8NoBOM
+Copy-Item "$PSScriptRoot\mobile.css" $assets
 Copy-Item "$PSScriptRoot\res" -Destination $work -Recurse
 Copy-Item "$PSScriptRoot\AndroidManifest.xml" -Destination $work
 Invoke-AndroidTool "$tools\aapt2.exe" compile --dir "$work\res" -o "$work\res.zip"
@@ -41,7 +42,7 @@ try{
  if(!(Test-Path $store)){
   Invoke-AndroidTool "$bin\keytool.exe" -genkeypair -alias workbench -keyalg RSA -keysize 3072 -validity 10000 -dname 'CN=Growth Workbench' -storetype PKCS12 -keystore $store '-storepass:env' GROWTH_SIGN
  }
- $apk=Join-Path $work 'GrowthWorkbench-1.8.0-android.apk'
+ $apk=Join-Path $work 'GrowthWorkbench-1.9.0-android.apk'
  Invoke-AndroidTool "$bin\java.exe" -jar "$tools\lib\apksigner.jar" sign --ks $store --ks-pass env:GROWTH_SIGN --out $apk "$work\aligned.apk"
  Invoke-AndroidTool "$bin\java.exe" -jar "$tools\lib\apksigner.jar" verify --verbose --print-certs $apk
  Invoke-AndroidTool "$tools\aapt2.exe" dump badging $apk|Select-Object -First 5

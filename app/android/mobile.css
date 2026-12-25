@@ -1,0 +1,22 @@
+/* Only loaded by the Android cloud WebView. */
+body #workspace .workspace-nav{display:none!important}
+body #workspace .app-bar{min-height:48px;padding-block:3px}
+body #workspace .app-bar .brand{font-weight:700;letter-spacing:.04em}
+body #workspace,body #auth-view{font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;color:#15213f;--muted:#485474;--primary:#393a9e}
+body #workspace .view-header h1,body #auth-title{font-family:ui-serif,"Noto Serif CJK SC",serif;letter-spacing:.04em;color:#172648}
+body #auth-view{background:radial-gradient(ellipse at 90% 10%,#347a8270,transparent 50%),linear-gradient(150deg,#101d38,#292d66 62%,#17505a);padding:clamp(15px,5vw,38px);min-height:100dvh}
+body #auth-view .auth-preview{display:none}
+body #auth-view .auth-layout{display:block;max-width:440px;margin:auto;width:100%}
+body #auth-view .auth-card{background:#fff;border:0;border-radius:24px;box-shadow:0 18px 44px #07092944;padding:clamp(19px,6vw,32px)}
+body #auth-view .auth-input{background:#f6f8ff;border-color:#a6b2ce}
+body #auth-view input{font-size:16px;color:#15213f}
+body #auth-view .auth-input:focus-within{box-shadow:0 0 0 4px #00796b24;border-color:#007567}
+body #auth-view .auth-submit{background:#144d50;color:#fff;min-height:48px}
+body #auth-view .auth-toggle{color:#353895}
+@media(prefers-reduced-motion:no-preference){
+ #auth-view:not([hidden]) .auth-card,#workspace .view:not([hidden])>.view-header{animation:android-rise .34s cubic-bezier(.18,.8,.28,1)}
+ #auth-view .auth-input{transition:box-shadow .22s,border-color .22s}
+ body :is(#auth-view,#workspace) button{transition:scale .16s,background-color .2s}
+ body :is(#auth-view,#workspace) button:active{scale:.96}
+ @keyframes android-rise{from{opacity:.3;translate:0 14px}}
+}

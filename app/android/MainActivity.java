@@ -15,7 +15,9 @@ public class MainActivity extends Activity {
     static String CLOUD="";
     final WebView[] pages=new WebView[2];
     CalendarLink calendar;
-    private final TextView[] switches=new TextView[2];
+    private TextView modeTitle;
+    private LinearLayout bar;
+    private ScrollView welcome;
     private FrameLayout content;
     int mode;
     private int dp(int x){return Math.round(x*getResources().getDisplayMetrics().density);}
@@ -36,29 +38,122 @@ public class MainActivity extends Activity {
             android.graphics.Insets a=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
             v.setPadding(a.left,a.top,a.right,a.bottom);return WindowInsets.CONSUMED;
         });
-        LinearLayout bar=new LinearLayout(this);
-        bar.setPadding(dp(12),dp(5),dp(12),dp(5));
-        for(int k=0;k<2;k++){
-            final int i=k;
-            switches[k]=tab(k==0?"本地":"云端");
-            switches[k].setOnClickListener(v->choose(i));
-            bar.addView(switches[k],new LinearLayout.LayoutParams(0,dp(44),1));
-        }
+        bar=new LinearLayout(this);
+        bar.setPadding(dp(18),dp(3),dp(8),dp(3));
+        bar.setBackgroundColor(0xffffffff);
+        modeTitle=tab("");
+        modeTitle.setTextColor(0xff15233f);
+        modeTitle.setGravity(Gravity.CENTER_VERTICAL);
+        modeTitle.setOnClickListener(v->drawer());
+        bar.addView(modeTitle,new LinearLayout.LayoutParams(0,dp(48),1));
         TextView remind=tab("提醒");
-        remind.setTextColor(0xff513dab);
+        remind.setTextColor(0xff354083);
         remind.setOnClickListener(v->calendar.settings());
-        bar.addView(remind,dp(58),dp(44));
-        TextView more=tab("更多");
-        more.setTextColor(0xff554497);
-        more.setOnClickListener(v->menu());
-        bar.addView(more,dp(60),dp(44));
+        bar.addView(remind,dp(60),dp(48));
+        TextView more=tab("☰");
+        more.setTextSize(23);more.setTextColor(0xff172541);
+        more.setContentDescription("展开工作台菜单");
+        more.setOnClickListener(v->drawer());
+        bar.addView(more,dp(50),dp(48));
+        bar.setVisibility(View.GONE);
         root.addView(bar);
         content=new FrameLayout(this);
         root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
         setContentView(root);
         CLOUD=getPreferences(0).getString("server",CLOUD);
         if(!CLOUD.isEmpty())getPreferences(0).edit().putString("server",CLOUD).apply();
-        show(CLOUD.isEmpty()?0:getPreferences(0).getInt("mode",0));
+        welcome=landing();content.addView(welcome);
+    }
+    private TextView label(String title,int size,int color,boolean bold){
+        TextView v=new TextView(this);
+        v.setText(title);v.setTextSize(size);v.setTextColor(color);
+        v.setTypeface(android.graphics.Typeface.create(bold?"sans-serif-medium":"sans-serif",0));
+        return v;
+    }
+    private void animateIn(View v,int x,int y,int delay){
+        if(!android.animation.ValueAnimator.areAnimatorsEnabled())return;
+        v.setAlpha(0);v.setTranslationY(dp(y));v.setTranslationX(dp(x));
+        v.animate().alpha(1).translationY(0).translationX(0).setStartDelay(delay)
+          .setDuration(300).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+    }
+    private TextView action(String title,int bg,int fg,Runnable click){
+        TextView v=label(title,16,fg,true);
+        GradientDrawable shape=new GradientDrawable();
+        shape.setCornerRadius(dp(16));shape.setColor(bg);
+        v.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x35508bb5),shape,null));
+        v.setGravity(Gravity.CENTER_VERTICAL);v.setPadding(dp(18),dp(13),dp(16),dp(13));
+        v.setMinHeight(dp(52));v.setOnClickListener(w->click.run());v.setFocusable(true);
+        return v;
+    }
+    private ScrollView landing(){
+        ScrollView scroll=new ScrollView(this);
+        scroll.setFillViewport(true);
+        LinearLayout box=new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);box.setGravity(Gravity.CENTER_VERTICAL);
+        box.setPadding(dp(26),dp(38),dp(26),dp(36));
+        box.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            new int[]{0xff101d38,0xff262c62,0xff16525b}));
+        scroll.addView(box);
+        ImageView logo=new ImageView(this);logo.setImageResource(getApplicationInfo().icon);
+        box.addView(logo,dp(60),dp(60));
+        TextView name=label("成长工作台",34,0xffffffff,true);
+        name.setLetterSpacing(.045f);name.setPadding(0,dp(24),0,dp(8));box.addView(name);
+        TextView subtitle=label("安排今天，记下每一步。",17,0xffc3eae7,false);
+        subtitle.setPadding(0,0,0,dp(44));box.addView(subtitle);
+        TextView local=action("本地继续     ›",0xffffffff,0xff19244d,()->choose(0));
+        TextView cloud=action("云端登录     ›",0xffacf1de,0xff073e39,()->choose(1));
+        box.addView(local);box.addView(hint("无需账号，任务和笔记保存在这台设备。"));
+        box.addView(cloud);box.addView(hint("使用账号同步云端记录，本地数据不会上传。"));
+        box.addView(action("使用手册",0x20ffffff,0xfff6f8ff,this::manual));
+        animateIn(name,0,12,0);animateIn(local,0,16,60);animateIn(cloud,0,16,115);
+        return scroll;
+    }
+    private TextView hint(String text){
+        TextView v=label(text,14,0xffe0e4f7,false);
+        v.setPadding(dp(4),dp(9),0,dp(24));return v;
+    }
+    private final String[][] sections={{"计划","日程","复盘"},{"今天","任务","日历","复盘"}};
+    private final String[] routes={"today","tasks","week","review"};
+    private void refreshTitle(){
+        pages[0].evaluateJavascript("Array.from(document.querySelectorAll('nav button')).findIndex(b=>b.classList.contains('active'))",v->{
+            if(mode==0&&v!=null&&v.matches("[012]"))modeTitle.setText("本地  /  "+sections[0][Integer.parseInt(v)]);
+        });
+    }
+    private void navigate(int index){
+        WebView web=pages[mode];
+        String selector=mode==0?"nav button:nth-child("+(index+1)+")":"#workspace:not([hidden]) [data-view="+routes[index]+"]";
+        web.evaluateJavascript("(()=>{const b=document.querySelector('"+selector+"');if(!b)return false;b.click();window.scrollTo(0,0);return true})()",v->{
+            if(!"true".equals(v))toast(mode==0?"页面正在加载":"请先返回工作台并登录云端");
+            else if(mode==0)refreshTitle();
+        });
+    }
+    private void drawer(){
+        Dialog d=new Dialog(this,android.R.style.Theme_Material_Light_NoActionBar);
+        Window win=d.getWindow();win.setGravity(Gravity.END);
+        win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xfff6f7fc));
+        win.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);win.setDimAmount(.38f);
+        d.setCanceledOnTouchOutside(true);
+        ScrollView scroll=new ScrollView(this);
+        LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(16),dp(44),dp(16),dp(36));scroll.addView(box);
+        box.addView(action((mode==0?"本地":"云端")+"工作台      ×  收起",0xff1c284b,0xffffffff,d::dismiss));
+        for(int i=0;i<sections[mode].length;i++){
+            final int index=i;
+            TextView item=action(sections[mode][i],0xffffffff,0xff16233f,()->{d.dismiss();navigate(index);});
+            LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
+            params.topMargin=dp(8);box.addView(item,params);
+            animateIn(item,18,0,30*i);
+        }
+        box.addView(new View(this),1,dp(22));
+        box.addView(action(mode==0?"切换到云端":"切换到本地",0xffd6f3eb,0xff10594c,()->{d.dismiss();choose(1-mode);}));
+        box.addView(action("使用手册",0xfff6f7fc,0xff354083,()->{d.dismiss();manual();}));
+        box.addView(action("更多   ·   备份与设置",0xfff6f7fc,0xff354083,()->{d.dismiss();menu();}));
+        d.setContentView(scroll);d.show();
+        win.setLayout(Math.min(dp(320),(int)(getResources().getDisplayMetrics().widthPixels*.83f)),-1);
+        animateIn(scroll,64,0,0);
+    }
+    private void firstRun(){
         if(!getPreferences(0).getBoolean("intro13",false)){
             getPreferences(0).edit().putBoolean("intro13",true).apply();
             tutorial(0);
@@ -93,25 +188,25 @@ public class MainActivity extends Activity {
         boolean transition=mode!=i && android.animation.ValueAnimator.areAnimatorsEnabled();
         mode=i;
         calendar.changed();
-        for(int k=0;k<2;k++){
-            GradientDrawable bg=new GradientDrawable();
-            bg.setCornerRadius(dp(14));bg.setColor(k==i?0xff513dab:0xfff5f5fc);
-            switches[k].setBackground(bg);switches[k].setSelected(k==i);
-            switches[k].setTextColor(k==i?0xffffffff:0xff554497);
-            if(pages[k]!=null) pages[k].setVisibility(k==i?View.VISIBLE:View.GONE);
-        }
+        bar.setVisibility(View.VISIBLE);
+        welcome.setVisibility(View.GONE);
+        modeTitle.setText(i==0?"本地  /  计划":"云端工作台");
+        if(pages[1-i]!=null)pages[1-i].setVisibility(View.GONE);
         if(pages[i]==null){
             pages[i]=makePage(i==0);
             content.addView(pages[i],new FrameLayout.LayoutParams(-1,-1));
             pages[i].loadUrl(i==0?LOCAL:CLOUD);
         }
         WebView page=pages[i];
+        page.setVisibility(View.VISIBLE);
+        if(i==0)refreshTitle();
         page.animate().cancel();
         page.setTranslationX(transition?dp(i==1?16:-16):0);
         page.setAlpha(transition?.72f:1f);
         if(transition)page.animate().translationX(0).alpha(1f).setDuration(230)
             .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
         getPreferences(0).edit().putInt("mode",i).apply();
+        firstRun();
     }
     private WebView makePage(boolean local){
         WebView web=new WebView(this);
@@ -122,6 +217,11 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient(){
             boolean allowed(String url){return local ? LOCAL.equals(url) : url.startsWith(CLOUD);}
+            @Override public void onPageFinished(WebView w,String url){
+                if(local){refreshTitle();return;}
+                if(!allowed(url))return;
+                w.evaluateJavascript("(()=>{if(document.getElementById('mobile-theme'))return;const l=document.createElement('link');l.id='mobile-theme';l.rel='stylesheet';l.href='/__android-ui.css';document.head.append(l)})()",null);
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest req){
                 String url=req.getUrl().toString();
                 if(allowed(url))return false;
@@ -132,6 +232,10 @@ public class MainActivity extends Activity {
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest req){
                 String url=req.getUrl().toString();
+                if(!local&&url.equals(CLOUD+"__android-ui.css")){
+                    try{return new WebResourceResponse("text/css","utf-8",getAssets().open("mobile.css"));}
+                    catch(IOException ignored){return null;}
+                }
                 if(allowed(url)){
                     if(!local)return null;
                     try{return new WebResourceResponse("text/html","utf-8",getAssets().open("index.html"));}
@@ -140,7 +244,7 @@ public class MainActivity extends Activity {
                 return new WebResourceResponse("text/plain","utf-8",new ByteArrayInputStream(new byte[0]));
             }
             @Override public void onReceivedError(WebView w,WebResourceRequest req,WebResourceError err){
-                if(req.isForMainFrame()&&!local) toast("云端连接失败，可切回本地或点更多重试");
+                if(req.isForMainFrame()&&!local) toast("云端连接失败，可切回本地或点 ☰ → 更多重试");
             }
         });
         if(!local)web.setDownloadListener((url,ua,disposition,type,length)->{
@@ -239,7 +343,7 @@ public class MainActivity extends Activity {
         dialog.show();reader.loadUrl("file:///android_asset/guide.html");
     }
     private void menu(){
-        new AlertDialog.Builder(this).setTitle("成长工作台  1.8.0").setItems(new String[]{"刷新当前页面","备份本地数据","使用手册","系统日历提醒","重看新手教程","检查更新","前往 GitHub 下载","配置云端地址"},(d,i)->{
+        new AlertDialog.Builder(this).setTitle("成长工作台  1.9.0").setItems(new String[]{"刷新当前页面","备份本地数据","使用手册","系统日历提醒","重看新手教程","检查更新","前往 GitHub 下载","配置云端地址"},(d,i)->{
             if(i==5)checkUpdate();
             if(i==6)downloads();
             if(i==7)configure();
@@ -275,6 +379,6 @@ public class MainActivity extends Activity {
         if(code==33)calendar.notifyResult();
     }
     @Override public void onBackPressed(){
-        if(pages[mode].canGoBack())pages[mode].goBack();else moveTaskToBack(true);
+        if(pages[mode]!=null&&pages[mode].canGoBack())pages[mode].goBack();else moveTaskToBack(true);
     }
 }
