@@ -11,7 +11,7 @@ import { installTimeBudget } from './time-budget.js';
 import { installTemplates } from './templates.js';
 import { installStudyReview } from './study-review.js';
 import { installTimeBlocks } from './time-blocks.js';
-import { installResources, taskShortcut } from './resources.js';
+import { installResources, taskLinks } from './resources.js';
 import { installQuickFinder, taskSearchFields } from './quick-finder.js';
 import { installTaskBoard } from './task-board.js';
 import { installGrowthTrends } from './trends.js';
@@ -244,7 +244,7 @@ function enterWorkspace(user) {
 const lessons=[
   ["从一件小事开始","在「今天」写下“读两页书”，点添加。只写标题就够了，时间可以稍后再定。"],
   ["计划有变也没关系","在「任务」搜索标题就能修改安排。「日历」里点日期查看当天计划，完成后打勾。"],
-  ["卡住时，给自己一个小提示","在「复盘」写下困难，打开 AI 学习教练的「更多练习」。勾选附上笔记，点「帮我起步」，核对后再发送。"]
+  ["记住今天的收获","打开「复盘」，写下一条收获并保存。需要关联工具时，打开使用手册的进阶指引。"]
 ];
 function showTour(index){
   const card=byId("first-tour"),last=index===lessons.length-1;
@@ -354,16 +354,22 @@ function taskRow(task, { includeDate = false, allowFocus = false, selectBatch = 
   }
   content.append(name);
   const labels = element("div", "task-labels");
-  const href=!selectBatch&&taskShortcut(task.notes);
-  if(href){
+  const shortcuts=selectBatch?[]:taskLinks(task.notes);
+  let overflow;
+  shortcuts.forEach((href,index)=>{
+    if(index===1){
+      overflow=element("details","shortcut-more");
+      overflow.append(element("summary","","更多 "+(shortcuts.length-1)));
+      labels.append(overflow);
+    }
     const link=element("a","task-shortcut","打开 · "+new URL(href).host+" ↗");
     link.href=href;
     link.target="_blank";
     link.rel="noopener noreferrer";
     link.title=href;
     link.addEventListener('click',event=>event.stopPropagation());
-    labels.append(link);
-  }
+    (index?overflow:labels).append(link);
+  });
   if (priorityLabel[task.priority]) labels.append(element("span", `task-tag priority-${task.priority}`, priorityLabel[task.priority]));
   if (task.list) labels.append(element("span", "task-tag list-tag", task.list));
   const goal = findGoal(task.goalId);
@@ -1171,6 +1177,33 @@ const taskDetails = installTaskDetails({
   onArchive: (archived) => changeArchive(state.editing, archived, "edit-message"),
 });
 
+const optionsBox=byId("resource-options");
+byId("pick-resource").onclick=async()=>{
+  if(optionsBox.childNodes.length)return optionsBox.replaceChildren();
+  const box=element("div","","正在读取…");
+  optionsBox.append(box);
+  try{
+    const {resources}=await featureApi("/api/resources");
+    if(!box.isConnected)return;
+    const items=resources.filter(r=>!r.archived&&taskLinks(r.url).length);
+    box.textContent=items.length?"":"在任务页的资料夹收藏网址后，就能在这里选用。";
+    for(const item of items){
+      const url=taskLinks(item.url)[0];
+      const btn=element("button","text-button",item.title+" · "+new URL(url).host);
+      btn.type="button";
+      btn.onclick=()=>{
+        const notes=byId("edit-notes");
+        const next=[notes.value,url].filter(Boolean).join("\n");
+        if(taskLinks(notes.value).includes(url)){btn.textContent="已添加";return;}
+        if(next.length>notes.maxLength){btn.textContent="备注空间不足";return;}
+        notes.value=next;notes.dispatchEvent(new Event("input",{bubbles:true}));
+        btn.textContent="已添加 · "+item.title;
+      };
+      box.append(btn);
+    }
+  }catch{box.textContent="读取失败，可直接粘贴网址。";}
+};
+byId("task-dialog").addEventListener("close",()=>optionsBox.replaceChildren());
 function openEditor(task) {
   if (byId("task-dialog").open) return;
   state.editing = task;

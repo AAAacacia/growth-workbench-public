@@ -57,8 +57,28 @@ input:checked+span{color:#5b647b}
  #items article:nth-child(3){animation-duration:.36s}
  @keyframes row-show{from{opacity:.55;translate:0 7px}}
 }
+#library input,#library textarea{margin:8px 0}
+#library article{padding:13px 16px}
+#library a{display:block;color:#154f52;font-weight:700;text-decoration:none;overflow-wrap:anywhere;padding:6px 0}
+#library small{margin:0 0 8px}
+#library button,#pickers button{font-size:14px;padding:8px 10px;margin:3px}
+#library .starred{background:#dbf4ee;color:#13463c}
+#pickers{display:flex;overflow:auto;gap:4px}
+#pickers button{flex:none;max-width:170px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.tools a{color:#fff;background:#154f52;padding:9px 12px;border-radius:12px;text-decoration:none;font-weight:600;font-size:14px;overflow-wrap:anywhere}
+.tools details{width:auto;margin:0}
+.tools details a{display:block;margin:5px 0}
+.tools summary{font-size:14px}
 </style>
-<nav><button class="active">计划</button><button>日程</button><button>复盘</button></nav>
+<nav><button class="active">计划</button><button>日程</button><button>复盘</button><button>工具中心</button></nav>
+<section id="library" hidden>
+ <input type="search" id="tool-query" placeholder="搜索工具、网址或任务" aria-label="搜索工具">
+ <details id="tool-editor"><summary>＋ 收藏工具</summary>
+ <input id="tool-name" maxlength="36" placeholder="名称（可选）" aria-label="工具名称">
+ <input type="url" id="tool-url" maxlength="2000" placeholder="粘贴分享网址" aria-label="工具网址">
+ <button id="tool-save">保存到常用</button></details>
+ <div id="tool-list"></div>
+</section>
 <article id="log" hidden>
 <label>复盘日期<input id="on" type="date"></label>
 <p id="summary"></p>
@@ -70,9 +90,20 @@ if(tasks.some(t=>!t.id)&&!blocked){
  tasks.forEach(t=>t.id ||= Date.now()+'-'+Math.random());render(true)
 }
 const practice=''
-const destLabel=add(form.querySelector('details'),'label','快捷入口 · 网站或应用分享链接')
-const dest=add(destLabel,'input')
-dest.name='shortcut';dest.type='url';dest.placeholder='https://…';dest.maxLength=2000
+const destLabel=add(form.querySelector('details'),'label','快捷入口 · 可选，每行一个网址')
+const dest=add(destLabel,'textarea')
+dest.name='shortcut';dest.rows=2;dest.placeholder='粘贴网站或应用分享链接';dest.maxLength=6000
+const pickers=add(form.querySelector('details'),'div')
+pickers.id='pickers'
+function links(value){
+ return [...new Set(String(value||'').split(/\r?\n/).map(s=>validDestination(s.trim())).filter(Boolean))]
+}
+function attach(url){
+ if(links(dest.value).includes(url))return
+ const next=[dest.value.trim(),url].filter(Boolean).join('\n')
+ if(next.length>dest.maxLength)return alert('快捷入口过长，请先精简。')
+ dest.value=next;dest.setCustomValidity('')
+}
 function validDestination(s){
  try{
   if(!/^https?:\/\/[^/?#]/i.test(s)||/[\s\\]/.test(s))return ''
@@ -85,8 +116,7 @@ if(practice){
  const use=add(form.querySelector('details'),'button','使用心眼子练习场')
  use.type='button'
  use.onclick=()=>{
-   if(dest.value&&dest.value!==practice&&!confirm('替换已有快捷入口？'))return
-   dest.value=practice;dest.setCustomValidity('')
+   attach(practice)
    if(!fields.task.value.trim())fields.task.value='心眼子练习'
  }
 }
@@ -95,7 +125,7 @@ dest.oninput=()=>dest.setCustomValidity('')
 form.addEventListener('reset',()=>dest.setCustomValidity(''))
 const originalSubmit=form.onsubmit
 form.onsubmit=e=>{
- if(dest.value&&!validDestination(dest.value)){
+ if(dest.value.split(/\r?\n/).some(s=>s.trim()&&!validDestination(s.trim()))){
    e.preventDefault();dest.setCustomValidity('请填入不含账号密码的 HTTP 或 HTTPS 网址');dest.reportValidity();return
  }
  if(fields.hour.value&&fields.day.value&&tasks.some(t=>t!==editing&&!t.done&&t.day===fields.day.value&&t.hour&&Math.abs(Date.parse(t.day+'T'+t.hour)-Date.parse(t.day+'T'+fields.hour.value))<1800000)&&!confirm('与其他任务的 30 分钟时段重叠，仍要安排吗？')){e.preventDefault();return}
@@ -116,6 +146,58 @@ const today=()=>dateOf(new Date())
 const get=(k,fallback)=>JSON.parse(localStorage.getItem(k)||JSON.stringify(fallback))
 const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{warn();return false}}
 const notes=get('journal',{})
+let pinned=get('pinnedTools',[])
+function toolIndex(){
+ const map=new Map()
+ for(const item of pinned)if(validDestination(item.url))map.set(item.url,{...item,pinned:true,tasks:[]})
+ for(const t of tasks)for(const url of links(t.shortcut)){
+   if(!map.has(url))map.set(url,{url,name:url===practice?'心眼子练习场':new URL(url).host,tasks:[]})
+   map.get(url).tasks.push(t.task)
+ }
+ return [...map.values()]
+}
+function updatePins(next){
+ if(!put('pinnedTools',next))return false
+ pinned=next;drawTools();decorateLabels();return true
+}
+function decorateLabels(){
+ document.querySelectorAll('#items .tools a').forEach(a=>{
+   const name=pinned.find(p=>p.url===a.href)?.name
+   a.textContent=(name||(a.href===practice?'去练习':'打开 · '+new URL(a.href).host))+' ↗'
+ })
+}
+function drawTools(){
+ const q=$('tool-query').value.toLowerCase().trim(),list=$('tool-list')
+ list.replaceChildren();pickers.replaceChildren()
+ for(const item of toolIndex()){
+   const {name,url}=item
+   const pick=add(pickers,'button','＋ '+name);pick.type='button';pick.title=url
+   pick.onclick=()=>attach(url)
+   if(![name,url,...item.tasks].join(' ').toLowerCase().includes(q))continue
+   const card=add(list,'article'),open=add(card,'a',name+' ↗')
+   open.href=url;open.rel='noreferrer noopener'
+   add(card,'small',new URL(url).host+' · '+(item.tasks[0]||'常用工具')+(item.tasks.length>1?' 等 '+item.tasks.length+' 项':''))
+   const pin=add(card,'button',item.pinned?'取消置顶':'置顶')
+   if(item.pinned)pin.className='starred'
+   pin.onclick=()=>updatePins(item.pinned?pinned.filter(p=>p.url!==url):[{name,url},...pinned])
+   add(card,'button','用于任务').onclick=()=>{
+     tabs[0].click();form.querySelector('details').open=true;attach(url)
+     if(!editing&&!fields.task.value.trim())fields.task.value=name
+     fields.task.focus();fields.task.select()
+   }
+ }
+ if(!list.children.length)add(list,'p',q?'没有匹配的工具。':'收藏网址，或在任务的详细模式里粘贴链接，就会显示在这里。')
+}
+$('tool-query').oninput=drawTools
+$('tool-save').onclick=()=>{
+ const url=validDestination($('tool-url').value.trim())
+ if(!url)return alert('请填写有效的 HTTP 或 HTTPS 分享链接')
+ const name=$('tool-name').value.trim()||new URL(url).host
+ $('tool-query').value=''
+ if(updatePins([{name,url},...pinned.filter(p=>p.url!==url)])){
+   $('tool-name').value=$('tool-url').value='';$('tool-editor').open=false
+ }
+}
 $('on').value=today()
 function refreshNote(){
  const d=$('on').value
@@ -180,12 +262,13 @@ function decorate(){
  const rows=[...$('items').querySelectorAll('article')]
  rows.forEach((row,i)=>{
    const t=tasks[i],tools=add(row,'div');tools.className='tools'
-   const url=validDestination(t.shortcut)
-   if(url){
-     const link=add(tools,'a',url===practice?'去练习 ↗':'打开 · '+new URL(url).host+' ↗')
+   let more
+   const urls=links(t.shortcut)
+   urls.forEach((url,index)=>{
+     if(index===1){more=add(tools,'details');add(more,'summary','更多 '+(urls.length-1))}
+     const link=add(index?more:tools,'a')
      link.href=url;link.rel='noreferrer noopener';link.title=url
-     link.style.cssText='color:#fff;background:#154f52;padding:9px 12px;border-radius:12px;text-decoration:none;font-weight:600;font-size:14px;overflow-wrap:anywhere'
-   }
+   })
    if(!t.done)add(tools,'button','移到明天').onclick=()=>{
      if(t===editing)return alert('请先结束编辑')
      const target=offset(today(),1)
@@ -200,7 +283,7 @@ function decorate(){
      expiry=setTimeout(()=>undo.hidden=true,8000)
    }
  })
- filter()
+ decorateLabels();drawTools();filter()
 }
 search.oninput=filter
 $('items').style.flexDirection='column'
@@ -215,7 +298,9 @@ $('on').onchange=review
 tabs.forEach((b,i)=>b.onclick=()=>{
  const direction=i-page;page=i;nav.style.setProperty('--tab',i)
  tabs.forEach(t=>t.classList.toggle('active',b===t))
- extras.hidden=$('items').hidden=empty.hidden=filters.hidden=i===2
+ extras.hidden=$('items').hidden=empty.hidden=filters.hidden=i>=2
+ $('library').hidden=i!==3
+ document.title='成长工作台 · '+b.textContent
  bar.hidden=i!==1
  if(i===1){
    nav.after(filters,bar,form,extras)
@@ -226,7 +311,8 @@ tabs.forEach((b,i)=>b.onclick=()=>{
  }
  $('items').style.display=i===2?'none':i===1?'flex':'block'
  $('log').hidden=i!==2
- if(i===2)review()
+ if(i===3)drawTools()
+ else if(i===2)review()
  else{if(!editing)fields.day.value=i===1?day.value:today();toolbar();filter()}
  if(direction&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
    $(i===2?'log':'items').animate?.([{opacity:.35,transform:'translateX('+Math.sign(direction)*14+'px)'},{opacity:1,transform:'none'}],{duration:240,easing:'ease-out'})

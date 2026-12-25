@@ -113,11 +113,11 @@ public class MainActivity extends Activity {
         TextView v=label(text,14,0xffe0e4f7,false);
         v.setPadding(dp(4),dp(9),0,dp(24));return v;
     }
-    private final String[][] sections={{"计划","日程","复盘"},{"今天","任务","日历","复盘"}};
+    private final String[][] sections={{"计划","日程","复盘","工具中心"},{"今天","任务","日历","复盘"}};
     private final String[] routes={"today","tasks","week","review"};
     private void refreshTitle(){
         pages[0].evaluateJavascript("Array.from(document.querySelectorAll('nav button')).findIndex(b=>b.classList.contains('active'))",v->{
-            if(mode==0&&v!=null&&v.matches("[012]"))modeTitle.setText("本地  /  "+sections[0][Integer.parseInt(v)]);
+            if(mode==0&&v!=null&&v.matches("[0123]"))modeTitle.setText("本地  /  "+sections[0][Integer.parseInt(v)]);
         });
     }
     private void navigate(int index){
@@ -160,19 +160,22 @@ public class MainActivity extends Activity {
         }
     }
     private void tutorial(int page){
-        String[] titles={"记下一件小事","让手机帮你记","给明天留个起点"};
+        String[] titles={"记下一件小事","查看日程","回看一天","收藏常用工具","关联多个入口","设置提醒"};
         String[] copy={
-          "在「本地 → 计划」写下“做两道高数题”，点添加。暂时没想好几点做，也可以先记下。完成后勾选即可。",
-          "顶部「提醒」里，通知栏可以列出今日待办，系统日历可以在任务开始时提醒。两项都可跳过，随时再开。",
-          "在「复盘」写下今天卡在哪里。本地记录只留在手机，切到云端不会自动合并。云端登录后可用 AI 学习教练，今天页的书本图标可打开使用手册。"
+          "写下“做两道高数题”，点添加。只写标题就够了，时间可以以后再定。",
+          "点右上角 ☰，本地选日程，云端选日历。点日期查看安排，做完后打勾。",
+          "在复盘写下一条收获。需要工具关联和提醒时，再从 ☰ → 更多打开进阶指引。",
+          "本地 → ☰ → 工具中心。任务中的链接会自动汇总，常用的点置顶。",
+          "本地计划展开详细模式，点工具名或每行贴一个网址。第一个入口直接显示，其余收在更多里。",
+          "顶部提醒可以开启全天清单或定时通知。已设日历提醒的事项不必再设一次。"
         };
         AlertDialog.Builder card=new AlertDialog.Builder(this)
-          .setTitle((page+1)+" / 3   "+titles[page]).setMessage(copy[page])
-          .setNegativeButton(page==2?"开始使用":"跳过",null)
-          .setPositiveButton(page==2?"设置提醒":"下一步",(d,i)->{
-              if(page==2) calendar.settings(); else tutorial(page+1);
+          .setTitle((page>=3?"进阶 ":"基础 ")+(page%3+1)+" / 3   "+titles[page]).setMessage(copy[page])
+          .setNegativeButton(page%3==2?"关闭":"跳过",null)
+          .setPositiveButton(page==5?"设置提醒":page==2?"开始使用":"下一步",(d,i)->{
+              if(page==5)calendar.settings();else if(page!=2)tutorial(page+1);
           });
-        if(page>0)card.setNeutralButton("上一步",(d,i)->tutorial(page-1));
+        if(page%3>0)card.setNeutralButton("上一步",(d,i)->tutorial(page-1));
         card.show();
     }
     private void choose(int i){
@@ -214,7 +217,7 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);s.setAllowContentAccess(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new WebChromeClient(){@Override public void onReceivedTitle(WebView w,String title){if(local&&pages[0]==w&&mode==0)refreshTitle();}});
         web.setWebViewClient(new WebViewClient(){
             boolean allowed(String url){return local ? LOCAL.equals(url) : url.startsWith(CLOUD);}
             @Override public void onPageFinished(WebView w,String url){
@@ -345,11 +348,12 @@ public class MainActivity extends Activity {
         dialog.show();reader.loadUrl("file:///android_asset/guide.html");
     }
     private void menu(){
-        new AlertDialog.Builder(this).setTitle("成长工作台  1.9.1").setItems(new String[]{"刷新当前页面","备份本地数据","使用手册","系统日历提醒","重看新手教程","检查更新","前往 GitHub 下载","配置云端地址"},(d,i)->{
+        new AlertDialog.Builder(this).setTitle("成长工作台  2.0.0").setItems(new String[]{"刷新当前页面","备份本地数据","使用手册","系统日历提醒","基础指引","检查更新","前往 GitHub 下载","配置云端地址","进阶指引"},(d,i)->{
             if(i==5)checkUpdate();
             if(i==6)downloads();
             if(i==7)configure();
             if(i==4)tutorial(0);
+            if(i==8)tutorial(3);
             if(i==3)calendar.settings();
             if(i==0)pages[mode].loadUrl(mode==0?LOCAL:CLOUD);
             if(i==1){
@@ -363,7 +367,7 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int req,int result,Intent data){
         super.onActivityResult(req,result,data);
         if(req!=10||result!=RESULT_OK||data==null||pages[0]==null||!LOCAL.equals(pages[0].getUrl()))return;
-        pages[0].evaluateJavascript("({tasks:JSON.parse(localStorage.getItem('growth-portable-1')||'[]'),notes:JSON.parse(localStorage.getItem('journal')||'{}'),focus:JSON.parse(localStorage.getItem('focus')||'{}')})",value->{
+        pages[0].evaluateJavascript("({pinnedTools:JSON.parse(localStorage.getItem('pinnedTools')||'[]'),tasks:JSON.parse(localStorage.getItem('growth-portable-1')||'[]'),notes:JSON.parse(localStorage.getItem('journal')||'{}'),focus:JSON.parse(localStorage.getItem('focus')||'{}')})",value->{
             try(OutputStream stream=getContentResolver().openOutputStream(data.getData())){
                 if(value==null||!value.startsWith("{"))throw new IOException();
                 stream.write(value.getBytes("UTF-8"));stream.flush();toast("本地备份已保存");

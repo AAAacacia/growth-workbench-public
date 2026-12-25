@@ -519,7 +519,9 @@
           <div class="field">
             <label for="edit-notes">备注</label>
             <textarea id="edit-notes" name="notes" rows="3" maxlength="2000"></textarea>
-            <small>单独一行粘贴网页或应用分享网址，首个有效链接会成为任务快捷入口。</small>
+            <small>每行粘贴一个网址，或从资料夹选择。第一项直接显示。</small>
+            <button class="text-button" type="button" id="pick-resource">从资料夹添加入口</button>
+            <div id="resource-options" aria-live="polite"></div>
           </div>
         </div>
       </details>

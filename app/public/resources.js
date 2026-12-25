@@ -9,11 +9,11 @@ function node(tag, className, label) {
 }
 
 export function taskShortcut(notes){
-  for(const line of String(notes||'').split(/\r?\n/)){
-    const href=safeLink(line.trim());
-    if(href)return href;
-  }
-  return '';
+  return taskLinks(notes)[0]||'';
+}
+export function taskLinks(notes){
+  return [...new Set(String(notes||'').split(/\r?\n/).map(line=>
+    safeLink(line.trim().replace(/^来源：/,'').trim())).filter(Boolean))];
 }
 
 function safeLink(value) {
