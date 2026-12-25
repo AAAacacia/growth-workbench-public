@@ -116,3 +116,9 @@
 }
 
 .goals-archive > summary:hover { text-decoration: underline; text-underline-offset: 3px; }
+.stage-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:12px 0;border-bottom:1px solid #dce1ee}
+.stage-row input{min-width:0;width:100%;padding:9px 10px;border-radius:10px;border:1px solid #bbc6da;font:inherit;color:#192948;background:white}
+.stage-row input:first-child{grid-column:1/-1}
+.stage-row button{background:transparent;color:#735267;border:none;min-height:40px}
+#goals-stages:not(:empty){margin:12px 0}
+#goals-dialog form{overflow-y:auto;max-height:80dvh}

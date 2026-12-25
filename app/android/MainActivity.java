@@ -113,11 +113,11 @@ public class MainActivity extends Activity {
         TextView v=label(text,14,0xffe0e4f7,false);
         v.setPadding(dp(4),dp(9),0,dp(24));return v;
     }
-    private final String[][] sections={{"计划","日程","复盘","工具中心"},{"今天","任务","日历","复盘"}};
+    private final String[][] sections={{"计划","日程","复盘","工具中心","长期目标"},{"今天","任务","日历","复盘"}};
     private final String[] routes={"today","tasks","week","review"};
     private void refreshTitle(){
         pages[0].evaluateJavascript("Array.from(document.querySelectorAll('nav button')).findIndex(b=>b.classList.contains('active'))",v->{
-            if(mode==0&&v!=null&&v.matches("[0123]"))modeTitle.setText("本地  /  "+sections[0][Integer.parseInt(v)]);
+            if(mode==0&&v!=null&&v.matches("[01234]"))modeTitle.setText("本地  /  "+sections[0][Integer.parseInt(v)]);
         });
     }
     private void navigate(int index){
@@ -166,7 +166,7 @@ public class MainActivity extends Activity {
           "点右上角 ☰，本地选日程，云端选日历。点日期查看安排，做完后打勾。",
           "在复盘写下一条收获。需要工具关联和提醒时，再从 ☰ → 更多打开进阶指引。",
           "本地 → ☰ → 工具中心。任务中的链接会自动汇总，常用的点置顶。",
-          "本地计划展开详细模式，点工具名或每行贴一个网址。第一个入口直接显示，其余收在更多里。",
+          "本地计划展开详细模式可关联多个工具。想分阶段安排，打开 ☰ → 长期目标，填名称和日期，预览后确认。",
           "顶部提醒可以开启全天清单或定时通知。已设日历提醒的事项不必再设一次。"
         };
         AlertDialog.Builder card=new AlertDialog.Builder(this)
@@ -348,7 +348,7 @@ public class MainActivity extends Activity {
         dialog.show();reader.loadUrl("file:///android_asset/guide.html");
     }
     private void menu(){
-        new AlertDialog.Builder(this).setTitle("成长工作台  2.0.0").setItems(new String[]{"刷新当前页面","备份本地数据","使用手册","系统日历提醒","基础指引","检查更新","前往 GitHub 下载","配置云端地址","进阶指引"},(d,i)->{
+        new AlertDialog.Builder(this).setTitle("成长工作台  2.1.0").setItems(new String[]{"刷新当前页面","备份本地数据","使用手册","系统日历提醒","基础指引","检查更新","前往 GitHub 下载","配置云端地址","进阶指引"},(d,i)->{
             if(i==5)checkUpdate();
             if(i==6)downloads();
             if(i==7)configure();

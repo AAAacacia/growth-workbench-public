@@ -1303,7 +1303,17 @@ async function run(request, response) {
     return;
   }
   if (pathname === '/api/goals' && method === 'POST') {
-    const { created, goal } = goalStore.create(user.id, await bodyObject(request));
+    const data=await bodyObject(request);
+    const { created, goal } = goalStore.create(user.id, data,(goalId,targetDate,stamp)=>{
+      const stages=data.stages??[];
+      if(!Array.isArray(stages)||stages.length>5)throw new RequestError(400,'最多安排五个阶段。');
+      for(const stage of stages){
+        const plannedDate=taskDate(stage?.plannedDate);
+        if(!plannedDate||!targetDate||plannedDate>targetDate)throw new RequestError(400,'阶段日期不能晚于目标日期。');
+        const fields={title:taskTitle(stage.title),plannedDate,goalId,dueDate:null,dueTime:null,estimateMinutes:null};
+        if(!insertTask(user.id,randomUUID(),fields,stamp).changes)throw new RequestError(409,'阶段未保存，请重试。');
+      }
+    });
     reply(response, created ? 201 : 200, { goal });
     return;
   }

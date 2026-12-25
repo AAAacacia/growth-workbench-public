@@ -43,7 +43,7 @@ export function createGoalStore(database, { RequestError, transaction, taskDate,
       return { goals: queries.list.all(userId).map(publicGoal) };
     },
 
-    create(userId, data) {
+    create(userId, data, addStages) {
       const id = taskId(data.id, '目标');
       const title = goalTitle(data.title);
       const targetDate = taskDate(data.targetDate ?? null, '目标日期');
@@ -57,6 +57,7 @@ export function createGoalStore(database, { RequestError, transaction, taskDate,
         }
         const updatedAt = nextUpdatedAt(null);
         queries.add.run(userId, id, title, targetDate, updatedAt);
+        if(addStages)addStages(id,targetDate,updatedAt);
         return { created: true, goal: { id, title, targetDate, archived: false, updatedAt } };
       });
     },

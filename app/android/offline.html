@@ -69,8 +69,32 @@ input:checked+span{color:#5b647b}
 .tools details{width:auto;margin:0}
 .tools details a{display:block;margin:5px 0}
 .tools summary{font-size:14px}
+.stage-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:12px 0;border-bottom:1px solid #dce1ee}
+.stage-row input{min-width:0;width:100%;padding:9px 10px;border-radius:10px;border:1px solid #bbc6da;font:inherit;color:#192948;background:white}
+.stage-row input:first-child{grid-column:1/-1}
+.stage-row button{background:transparent;color:#735267;border:none;min-height:40px}
+#roadmap input{margin:5px 0}
+#roadmap progress{width:100%;margin:10px 0 14px}
+#roadmap article{overflow-wrap:anywhere}
+#roadmap article button{font-size:14px}
+#roadmap small{margin:4px 0}
+#roadmap .milestone{display:flex;align-items:center;gap:8px;padding:9px 0}
+#roadmap .milestone label{font-size:15px;flex:1}
+#roadmap .milestone input{width:21px}
+#roadmap .commit{background:#154f52;color:white;margin-top:12px}
 </style>
-<nav><button class="active">计划</button><button>日程</button><button>复盘</button><button>工具中心</button></nav>
+<nav><button class="active">计划</button><button>日程</button><button>复盘</button><button>工具中心</button><button>长期目标</button></nav>
+<section id="roadmap" hidden>
+ <details id="roadEditor"><summary>＋ 新建长期目标</summary>
+ <form id="roadForm">
+  <label>目标<input id="roadTitle" required maxlength="120" placeholder="例如，通过英语六级"></label>
+  <label>截止日期<input id="roadDate" required type="date" max="9999-12-31"></label>
+  <div id="roadStages"></div>
+  <button class="commit" id="roadCommit">预览阶段计划</button>
+  <p role="status" id="roadMsg"></p>
+ </form></details>
+ <div id="roadCards"></div>
+</section>
 <section id="library" hidden>
  <input type="search" id="tool-query" placeholder="搜索工具、网址或任务" aria-label="搜索工具">
  <details id="tool-editor"><summary>＋ 收藏工具</summary>
@@ -123,6 +147,7 @@ if(practice){
 dest.oninvalid=()=>form.querySelector('details').open=true
 dest.oninput=()=>dest.setCustomValidity('')
 form.addEventListener('reset',()=>dest.setCustomValidity(''))
+/* stage-planner */
 const originalSubmit=form.onsubmit
 form.onsubmit=e=>{
  if(dest.value.split(/\r?\n/).some(s=>s.trim()&&!validDestination(s.trim()))){
@@ -290,6 +315,60 @@ $('items').style.flexDirection='column'
 new MutationObserver(decorate).observe($('items'),{childList:true})
 decorate();toolbar()
 const recap=add($('log'),'div')
+const road=$('roadStages')
+function resetPlan(){
+ road.replaceChildren();$('roadMsg').textContent='';$('roadCommit').textContent='预览阶段计划'
+}
+for(const field of [$('roadTitle'),$('roadDate')])field.oninput=resetPlan
+road.onchange=()=>{if(!road.children.length)resetPlan()}
+$('roadForm').onsubmit=e=>{
+ e.preventDefault()
+ const goal=$('roadTitle').value.trim(),deadline=$('roadDate').value
+ const warn=text=>$('roadMsg').textContent=text
+ if(!goal||deadline<today())return warn('请填写目标和今天或以后的日期。')
+ if(tasks.some(t=>t.goal===goal))return warn('已有同名目标。可以在计划中添加任务，或使用不同名称。')
+ const plan=readStages(road)
+ if(!plan.length){
+   if(stageEditor(road,goal,today(),deadline))$('roadCommit').textContent='确认并加入计划'
+   return
+ }
+ if(plan.some(s=>!s.title||s.plannedDate<today()))return warn('请检查任务名称与日期。')
+ const rows=plan.map(s=>({id:Date.now()+'-'+Math.random(),task:s.title,goal,deadline,day:s.plannedDate,hour:'',steps:[],group:'',memo:'',done:false,shortcut:''}))
+ if(blocked||!put(key,[...rows,...tasks]))return warn('保存失败，请检查本机存储。')
+ tasks.unshift(...rows);render();$('roadForm').reset();resetPlan();$('roadEditor').open=false;drawGoals()
+}
+function drawGoals(){
+ const cards=$('roadCards'),groups=new Map()
+ cards.replaceChildren();$('roadDate').min=today()
+ for(const t of tasks)if(t.goal){
+   if(!groups.has(t.goal))groups.set(t.goal,[])
+   groups.get(t.goal).push(t)
+ }
+ for(const [goal,rows] of groups){
+   rows.sort((a,b)=>(a.day||'9999').localeCompare(b.day||'9999'))
+   const card=add(cards,'article'),done=rows.filter(t=>t.done).length
+   const deadline=rows.find(t=>t.deadline)?.deadline
+   add(card,'strong',goal)
+   add(card,'small','已完成 '+done+' / '+rows.length+(deadline?' · 截止 '+deadline:''))
+   const meter=add(card,'progress');meter.max=rows.length;meter.value=done
+   const next=rows.find(t=>!t.done)
+   add(card,'p',next?'下一步 · '+(next.day||'待定')+' '+next.task:'已全部完成')
+   const list=add(card,'details');add(list,'summary','查看与调整任务')
+   list.open=groups.size===1
+   for(const task of rows){
+     const row=add(list,'div');row.className='milestone'
+     check(row,task,(task.day||'待定')+' '+task.task,()=>{
+       task.steps.forEach(s=>s.done=task.done)
+       queueMicrotask(drawGoals)
+     })
+     add(row,'button','调整').onclick=()=>{
+       if((editing||fields.task.value.trim())&&!confirm('当前计划有草稿，放弃草稿并编辑此项？'))return
+       tabs[0].click();edit(task)
+     }
+   }
+ }
+ if(!groups.size)$('roadEditor').open=true
+}
 function review(){
  refreshNote();recap.replaceChildren()
  for(const t of tasks.filter(t=>t.day===$('on').value))add(recap,'p',(t.done?'✓  ':'○  ')+t.task)
@@ -300,6 +379,7 @@ tabs.forEach((b,i)=>b.onclick=()=>{
  tabs.forEach(t=>t.classList.toggle('active',b===t))
  extras.hidden=$('items').hidden=empty.hidden=filters.hidden=i>=2
  $('library').hidden=i!==3
+ $('roadmap').hidden=i!==4
  document.title='成长工作台 · '+b.textContent
  bar.hidden=i!==1
  if(i===1){
@@ -311,7 +391,8 @@ tabs.forEach((b,i)=>b.onclick=()=>{
  }
  $('items').style.display=i===2?'none':i===1?'flex':'block'
  $('log').hidden=i!==2
- if(i===3)drawTools()
+ if(i===4)drawGoals()
+ else if(i===3)drawTools()
  else if(i===2)review()
  else{if(!editing)fields.day.value=i===1?day.value:today();toolbar();filter()}
  if(direction&&!matchMedia('(prefers-reduced-motion: reduce)').matches)

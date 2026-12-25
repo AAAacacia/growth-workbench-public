@@ -1,3 +1,44 @@
+// Shared with the Android offline page at build time.
+export function stagePlan(title,start,end){
+  const first=Date.parse(start),span=(Date.parse(end)-first)/86400000;
+  if(!title.trim()||!Number.isInteger(span)||span<0||!/^\d{4}-\d\d-\d\d$/.test(end))return [];
+  const steps=/考试|备考|考研|四六级|四级|六级|雅思|托福|复习/.test(title)?
+    ['做一次摸底，列出三个薄弱点','完成第一轮知识梳理','针对薄弱点做专项练习','限时模拟并订正错题','回顾错题，核对考试准备']:
+    /论文|报告|作业|设计|项目|答辩|作品|开发/.test(title)?
+    ['核对交付要求，列出验收清单','整理材料并确定大纲','完成可展示的初稿','对照要求检查并修改','提交成果并确认收到']:
+    /读完|阅读|看书|学会|课程|学习/.test(title)?
+    ['列出章节，试学第一节','完成前四分之一并记下疑问','完成过半，尝试独立复述','完成剩余内容并补齐遗漏','合上资料，写出三个关键收获']:
+    ['写下完成标准，做第一步','完成首个小成果','检查一半进度，调整后续安排','解决剩余阻碍','对照标准验收并记录结果'];
+  const slots=span===0?[4]:span===1?[0,4]:span<5?[0,2,4]:span<13?[0,2,3,4]:[0,1,2,3,4];
+  return slots.map((index,i)=>({
+    title:title.trim()+' · '+steps[index],
+    plannedDate:new Date(first+86400000*Math.round(span*i/Math.max(1,slots.length-1))).toISOString().slice(0,10)
+  }));
+}
+function stageEditor(box,title,start,end){
+  box.replaceChildren();
+  const stages=stagePlan(title,start,end);
+  if(!stages.length){box.textContent='请填写目标名称，截止日期选今天或以后。';return false;}
+  const hint=document.createElement('small');
+  hint.textContent='建议计划 · 可直接修改或移除。确认后生成普通任务，不占用固定时段。';
+  box.append(hint);
+  for(const stage of stages){
+    const row=document.createElement('div'),name=document.createElement('input'),date=document.createElement('input'),remove=document.createElement('button');
+    row.className='stage-row';
+    name.value=stage.title;name.maxLength=240;name.required=true;name.setAttribute('aria-label','阶段任务');
+    date.type='date';date.value=stage.plannedDate;date.min=start;date.max=end;date.required=true;date.setAttribute('aria-label','计划日期');
+    remove.type='button';remove.textContent='移除';remove.onclick=()=>{row.remove();if(!box.querySelector('.stage-row'))box.replaceChildren();box.dispatchEvent(new Event('change'));};
+    row.append(name,date,remove);box.append(row);
+  }
+  return true;
+}
+function readStages(box){
+  return [...box.querySelectorAll('.stage-row')].map(row=>{
+    const [name,date]=row.querySelectorAll('input');
+    return {title:name.value.trim(),plannedDate:date.value};
+  });
+}
+// End shared stages.
 const shortDate = new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric", timeZone: "UTC" });
 const fullDate = new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 const goalsPath = "/api/goals";
@@ -54,6 +95,8 @@ export function installGoals({ newId, save, viewTasks }) {
           <label for="goals-date">目标日期（可选）</label>
           <input id="goals-date" type="date" min="0001-01-01" max="9999-12-31">
         </div>
+        <button type="button" class="text-button" id="goals-preview">预览阶段计划</button>
+        <div id="goals-stages"></div>
         <p class="form-message" id="goals-editor-message" role="alert"></p>
         <div class="dialog-actions">
           <button class="secondary-button" id="goals-cancel" type="button">取消</button>
@@ -84,6 +127,8 @@ export function installGoals({ newId, save, viewTasks }) {
   function openEditor(goal) {
     if (!canAct() || dialog.open) return;
     editor = { id: goal?.id ?? newId(), goal };
+    byId("preview").hidden=Boolean(goal);
+    clearStages();
     byId("dialog-heading").textContent = goal ? "编辑目标" : "新建目标";
     titleInput.value = goal?.title ?? "";
     titleInput.setCustomValidity("");
@@ -219,6 +264,21 @@ export function installGoals({ newId, save, viewTasks }) {
   }
 
   create.addEventListener("click", () => openEditor());
+  const stages=byId("stages");
+  function clearStages(){
+    stages.replaceChildren();byId("save").textContent="保存目标";
+    byId("preview").textContent="预览阶段计划";
+  }
+  for(const field of [titleInput,dateInput])field.addEventListener('input',clearStages);
+  stages.onchange=()=>{if(!stages.querySelector('.stage-row'))clearStages();};
+  byId("preview").onclick=()=>{
+    if(pending)return;
+    if(stages.querySelector('.stage-row'))return clearStages();
+    if(stageEditor(stages,titleInput.value,context.today,dateInput.value)){
+      byId("save").textContent="确认并加入任务";
+      byId("preview").textContent="取消阶段计划";
+    }
+  };
   byId("cancel").addEventListener("click", () => dialog.close());
   dialog.addEventListener("cancel", (event) => { if (pending) event.preventDefault(); });
   dialog.addEventListener("close", () => {
@@ -248,7 +308,10 @@ export function installGoals({ newId, save, viewTasks }) {
       saved = !Object.keys(fields).length
         || await persist("PATCH", goalPath(draft.id), fields, "目标已保存。", editorMessage);
     } else {
-      saved = await persist("POST", goalsPath, { id: draft.id, title, targetDate }, "目标已创建。", editorMessage);
+      const plan=readStages(stages);
+      if(plan.some(p=>!p.title)){editorMessage.textContent="请填写阶段名称或移除空行。";return;}
+      saved = await persist("POST", goalsPath, { id: draft.id, title, targetDate, stages:plan },
+        plan.length?"已创建目标和 "+plan.length+" 项任务。":"目标已创建。", editorMessage);
     }
     if (saved && editor === draft && dialog.open) dialog.close();
   });
