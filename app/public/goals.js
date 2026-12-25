@@ -38,6 +38,45 @@ function readStages(box){
     return {title:name.value.trim(),plannedDate:date.value};
   });
 }
+function replanGoal(title,today,deadline,items,save){
+  const dialog=document.createElement('dialog');
+  dialog.className='replan';
+  dialog.setAttribute('aria-label','重排剩余任务');
+  dialog.innerHTML='<form><strong></strong><label>目标日期<input type="date" required max="9999-12-31"></label><small>从今天排到目标日。改目标日期会重新分配，也可逐项微调。已完成、定时和重复任务保持原样。</small><section></section><p role="status"></p><footer><button type="button">取消</button><button type="submit">确认重排</button></footer></form>';
+  const form=dialog.querySelector('form'),end=form.querySelector('input'),list=form.querySelector('section'),msg=form.querySelector('p'),[cancel,submit]=form.querySelectorAll('button');
+  form.querySelector('strong').textContent='重排 · '+title;
+  const rows=items.filter(t=>!t.fixed).sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999'));
+  end.min=today;
+  end.value=deadline>=today?deadline:new Date(Date.parse(today)+86400000*7).toISOString().slice(0,10);
+  function preview(){
+    list.replaceChildren();submit.disabled=true;
+    if(!rows.length){msg.textContent='没有可移动的任务。';return;}
+    if(rows.length>40){msg.textContent='单次最多重排 40 项，请先拆分目标。';return;}
+    if(!end.value||!end.validity.valid){msg.textContent='请选择今天或以后的日期。';return;}
+    const span=Date.parse(end.value)-Date.parse(today);
+    rows.forEach((t,i)=>{
+      const label=document.createElement('label'),name=document.createElement('span'),old=document.createElement('small'),input=document.createElement('input');
+      name.textContent=t.title;old.textContent='原计划 · '+(t.date||'未定');name.append(old);
+      input.type='date';input.min=today;input.max=t.limit&&t.limit<end.value?t.limit:end.value;input.required=true;
+      input.value=new Date(Date.parse(today)+Math.round(span/86400000*i/Math.max(rows.length-1,1))*86400000).toISOString().slice(0,10);
+      if(input.value>input.max)input.value=input.max;
+      label.append(name,input);list.append(label);
+    });
+    submit.disabled=false;msg.textContent=rows.length+' 项可调整'+(items.length>rows.length?' · '+(items.length-rows.length)+' 项保持不动':'');
+  }
+  end.onchange=preview;preview();
+  cancel.onclick=()=>dialog.close();
+  dialog.oncancel=e=>{if(cancel.disabled)e.preventDefault();};
+  dialog.onclose=()=>dialog.remove();
+  form.onsubmit=async e=>{
+    e.preventDefault();if(submit.disabled||!form.reportValidity())return;
+    const moves=Array.from(list.querySelectorAll('input'),(input,i)=>({id:rows[i].id,plannedDate:input.value,expectedUpdatedAt:rows[i].version}));
+    cancel.disabled=submit.disabled=end.disabled=true;list.inert=true;
+    try{await save(end.value,moves);dialog.close();}
+    catch(err){msg.textContent=err.message||'未能保存，请刷新后重试。';cancel.disabled=submit.disabled=end.disabled=false;list.inert=false;}
+  };
+  document.body.append(dialog);dialog.showModal();return dialog;
+}
 // End shared stages.
 const shortDate = new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric", timeZone: "UTC" });
 const fullDate = new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
@@ -140,6 +179,7 @@ export function installGoals({ api, newId, save, viewTasks }) {
     dialog.showModal();
   }
 
+  let replanner;
   function taskRow(goal, count) {
     const item = node("li", "goals-row");
     const details = node("div", "goals-row-details");
@@ -178,6 +218,18 @@ export function installGoals({ api, newId, save, viewTasks }) {
     }
     button("tasks", "查看任务", () => {
       if (context.user && context.visible) viewTasks(goal.id);
+    });
+    if(!goal.archived&&count?.total>count?.completed)button("replan","重排",()=>{
+      if(!canAct())return;
+      const items=context.tasks.filter(t=>t.goalId===goal.id&&!t.archived&&!t.completed).map(t=>({
+        id:t.id,title:t.title,date:t.plannedDate,version:t.updatedAt,limit:t.dueDate,
+        fixed:t.slot||t.repeat&&t.repeat!=="none"||t.dueDate&&t.dueDate<context.today
+      }));
+      replanner=replanGoal(goal.title,context.today,goal.targetDate,items,async(targetDate,moves)=>{
+        if(!canAct()||!replanner.open)throw Error("请重新打开目标。");
+        await save("PATCH",goalPath(goal.id),{targetDate,moves,expectedUpdatedAt:goal.updatedAt});
+        announce("已更新目标日期和剩余任务。");
+      });
     });
     button("edit", "编辑", () => openEditor(goal));
     const action = goal.archived ? "restore" : "archive";
@@ -345,6 +397,7 @@ export function installGoals({ api, newId, save, viewTasks }) {
 
   return {
     setContext({ user, today, visible, goals = [], tasks = [] }) {
+      if(context.user!==user||!visible)replanner?.close();
       if (context.user !== user) {
         pending = null;
         editor = null;

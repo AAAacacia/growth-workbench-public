@@ -62,7 +62,7 @@ export function createGoalStore(database, { RequestError, transaction, taskDate,
       });
     },
 
-    update(userId, value, data) {
+    update(userId, value, data, moveTasks) {
       const id = taskId(value, '目标');
       const fields = {};
       if (Object.hasOwn(data, 'title')) fields.title = goalTitle(data.title);
@@ -76,7 +76,8 @@ export function createGoalStore(database, { RequestError, transaction, taskDate,
         const row = queries.get.get(userId, id);
         if (!row) throw new RequestError(404, '找不到这项目标。');
         const previous = publicGoal(row);
-        if (Object.entries(fields).every(([key, value]) => previous[key] === value)) return { goal: previous };
+        if (data.moves!==undefined) moveTasks(previous,fields.targetDate);
+        if (data.moves===undefined && Object.entries(fields).every(([key, value]) => previous[key] === value)) return { goal: previous };
         const goal = { ...previous, ...fields, updatedAt: nextUpdatedAt(previous.updatedAt) };
         queries.update.run(goal.title, goal.targetDate, Number(goal.archived), goal.updatedAt, userId, id);
         return { goal };

@@ -82,6 +82,7 @@ input:checked+span{color:#5b647b}
 #roadmap .milestone label{font-size:15px;flex:1}
 #roadmap .milestone input{width:21px}
 #roadmap .commit{background:#154f52;color:white;margin-top:12px}
+.replan{box-sizing:border-box;width:min(94vw,520px);max-height:86vh;max-height:86dvh;margin:auto;border:0;padding:0;border-radius:20px;background:#fff;color:#20243b;box-shadow:0 18px 65px #11152a40}.replan::backdrop{background:#11152a77}.replan form{display:grid;gap:12px;margin:0;padding:20px;background:inherit;color:inherit}.replan strong,.replan span{overflow-wrap:anywhere;min-width:0}.replan strong{font-size:1.15rem}.replan small{display:block;opacity:.78;font-size:.85rem;line-height:1.55}.replan label{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #8788b22c;font-size:.94rem}.replan input[type=date]{box-sizing:border-box;flex:0 0 45%;width:45%;min-width:0;margin:0;padding:7px;border:1px solid #8888b578;border-radius:9px;background:transparent;color:inherit;min-height:42px;font-size:14px}.replan footer{display:flex;gap:10px;position:sticky;bottom:0;background:inherit;padding:6px 0}.replan button{flex:1;border:0;border-radius:12px;min-height:44px;background:#eeebff;color:#4e3b9b}.replan button[type=submit]{background:#5544b0;color:white}.replan button:disabled{opacity:.5}.replan p{margin:0;font-size:.86rem}.dark .replan,html.dark .replan{background:#202339;color:#f7f6ff;color-scheme:dark}
 </style>
 <nav><button class="active">计划</button><button>日程</button><button>复盘</button><button>工具中心</button><button>长期目标</button></nav>
 <section id="roadmap" hidden>
@@ -353,6 +354,17 @@ function drawGoals(){
    const meter=add(card,'progress');meter.max=rows.length;meter.value=done
    const next=rows.find(t=>!t.done)
    add(card,'p',next?'下一步 · '+(next.day||'待定')+' '+next.task:'已全部完成')
+   if(next)add(card,'button','重排').onclick=()=>{
+     if(editing)return alert('请先保存编辑中的任务。')
+     const snapshot=JSON.stringify(tasks)
+     replanGoal(goal,today(),deadline,rows.filter(t=>!t.done).map(t=>({id:t.id,title:t.task,date:t.day,fixed:!!t.hour})),(end,moves)=>{
+       if(blocked||snapshot!==JSON.stringify(tasks))throw Error('任务已变化，请重新打开。')
+       const dates=new Map(moves.map(m=>[m.id,m.plannedDate]))
+       const updated=tasks.map(t=>t.goal===goal?{...t,deadline:end,day:dates.get(t.id)??t.day}:t)
+       if(!put(key,updated))throw Error('无法保存，请检查存储空间。')
+       tasks.splice(0,tasks.length,...updated);render();drawGoals()
+     })
+   }
    const list=add(card,'details');add(list,'summary','查看与调整任务')
    list.open=groups.size===1
    for(const task of rows){

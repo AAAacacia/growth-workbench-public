@@ -1319,7 +1319,21 @@ async function run(request, response) {
   }
   const goalRoute = /^\/api\/goals\/([^/]+)$/.exec(pathname);
   if (goalRoute && method === 'PATCH') {
-    reply(response, 200, goalStore.update(user.id, goalRoute[1], await bodyObject(request)));
+    const data=await bodyObject(request,32768);
+    reply(response, 200, goalStore.update(user.id, goalRoute[1], data,(goal,end)=>{
+      if(!end||!Array.isArray(data.moves)||!data.moves.length||data.moves.length>40)throw new RequestError(400,'请核对目标日期与调整数量。');
+      if(goal.archived||goal.updatedAt!==data.expectedUpdatedAt)throw new RequestError(409,'目标已更新，请重新打开。');
+      const fixed=database.prepare('SELECT 1 FROM time_blocks WHERE user_id=? AND task_id=? AND archived=0 LIMIT 1');
+      for(const move of data.moves){
+        const entry=planEntry({id:move?.id,plannedDate:move?.plannedDate,expectedUpdatedAt:move?.expectedUpdatedAt,type:'reschedule'});
+        const row=queries.getTask.get(user.id,entry.id);
+        if(!row||row.goal_id!==goal.id||row.repeat_rule!=='none'||fixed.get(user.id,entry.id))
+          throw new RequestError(409,'任务已变化或绑定日程，请先核对日历。');
+        if(!entry.plannedDate||entry.plannedDate>end||row.due_date&&entry.plannedDate>row.due_date)
+          throw new RequestError(400,'计划日期不能晚于任务或目标截止日。');
+        applyPlanEntry(user.id,entry);
+      }
+    }));
     return;
   }
   if (pathname === '/api/habits' && method === 'GET') {

@@ -27,3 +27,5 @@ MainActivity.java 管理本地和云端两个独立 WebView。AndroidManifest.xm
 在 Windows PowerShell 7 运行 ./build.ps1。工具根目录为 %LOCALAPPDATA%/GrowthWorkbench/AndroidBuild，需准备 jdk/jdk-21.0.6、platform/android-35、tools/android-15（Build Tools 35）。脚本首次创建独立签名文件及当前 Windows 账号加密的口令。务必安全备份签名凭据，升级沿用同一签名并递增 versionCode。不要将凭据加入 Git。
 
 2.2 云端菜单直达工具中心和长期目标。需要配套更新服务端，普通阶段预览不使用模型。
+
+2.3 长期目标可重排剩余任务，先选新日期再微调，确认后统一保存。
