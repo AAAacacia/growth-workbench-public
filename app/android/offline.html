@@ -109,6 +109,16 @@ background:radial-gradient(ellipse at 78% 120%,var(--glow),transparent 46%),line
 .week-draft input[type=checkbox]{flex:0 0 20px;width:20px;height:20px;accent-color:#086859}
 #local-week{min-height:40px;margin:4px 0 8px;width:100%}
 
+body{padding:16px clamp(16px,5vw,30px) 40px}
+body>header{margin-bottom:22px;padding:22px}
+#items article{margin-block:16px;padding:18px}
+#filters{margin:18px 0 16px;gap:8px}
+#filters button{padding:10px 12px}
+#roadCards article,#roadEditor,#log{padding:18px;margin:18px 0}
+#local-capture:not([open]),#local-search:not([open]),#local-week{display:none!important}
+#local-search[open],#local-capture[open]{margin:18px 0;padding:14px;border-radius:16px;background:#edf6f3;color:#124f4c}
+#local-search[open] summary,#local-capture[open] summary{background:none;border:0;padding-left:0}
+#agendaBar{margin-block:20px}
 </style>
 <nav><button class="active">计划</button><button>日程</button><button>复盘</button><button>工具中心</button><button>长期目标</button></nav>
 <section id="roadmap" hidden>
@@ -190,7 +200,7 @@ nav.after($('log'))
 const search=add(nav.parentNode,'input')
 search.type='search';search.placeholder='查找任务、清单、备注或步骤'
 const extras=document.createElement('details')
-add(extras,'summary','进阶 · 查找任务')
+extras.id='local-search';add(extras,'summary','查找任务')
 extras.append(search)
 $('items').before(extras)
 document.querySelector('footer').remove()

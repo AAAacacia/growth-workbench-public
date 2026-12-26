@@ -1619,6 +1619,7 @@ resources = installResources({ tasks:()=>state.tasks, api: featureApi, newId: cr
 function jumpPanel(view, id) {
   if (view === "today") selectPlanDay(state.day);
   showView(view);
+  revealTool(byId(view+"-view"),id);
   const panel = byId(id);
   const fold = panel.closest("details") || panel.querySelector("details");
   if (fold) fold.open = true;
@@ -1685,16 +1686,69 @@ installCoach({ state, api:featureApi, savePlan, newId:createTaskId,
   draftTask:title=>openEditor({draft:true,id:createTaskId(),title,plannedDate:null}) });
 
 const initialAccountVersion = state.accountVersion;
-for(const [id,description] of Object.entries({today:"时间预算、习惯与复习",tasks:"看板、清单与批量处理",week:"当天日程与空档",review:"明日安排、趋势与周报"})){
-  const page=byId(id+"-view");
-  const toggle=element("button","mobile-tools-toggle","进阶 · "+description);
-  toggle.type="button";toggle.setAttribute("aria-expanded","false");
-  toggle.onclick=()=>{
-    const shown=page.classList.toggle("expanded-tools");
-    toggle.setAttribute("aria-expanded",String(shown));
-    toggle.textContent=shown?"收起进阶功能":"进阶 · "+description;
-  };
-  page.querySelector(".view-header").after(toggle);
+const toolSheet=element('dialog','tool-sheet');
+toolSheet.setAttribute('aria-label','页面工具');
+document.body.append(toolSheet);
+let density;
+try{density=localStorage.getItem('workbench-density')}catch{}
+const narrow=matchMedia('(max-width:760px)');
+function layoutMode(){
+  const compact=density?density==='simple':narrow.matches;
+  byId('workspace').classList.toggle('simple',compact);
+  for(const page of document.querySelectorAll('.view')){
+    page.classList.toggle('expanded-tools',!compact);
+    delete page.dataset.panel;
+  }
+}
+layoutMode();narrow.addEventListener('change',()=>{if(!density)layoutMode()});
+function revealTool(page,key){
+  if(!byId('workspace').classList.contains('simple'))return;
+  page.querySelectorAll('.today-side details').forEach(d=>d.classList.toggle('chosen-tool',d.id===key));
+  if(page.id==='today-view'&&key!=='ai-inbox')byId('ai-inbox').open=false;
+  page.classList.toggle('expanded-tools',!!key);page.dataset.panel=key;
+}
+const panelActions={
+ today:[['时间预算','budget-fold'],['今日日程与空档','blocks-fold'],['习惯打卡','habits-fold'],['学习复习','study-fold'],['待安排','inbox-tasks-fold'],['接下来','upcoming-tasks-fold'],['任务收集箱','ai-inbox']],
+ tasks:[['工具中心','#cloud-tools'],['清单管理','#list-manager-open'],['任务模板','#templates-entry button'],['看板与列表','@board'],['批量改期','@bulk']],
+ week:[['智能周计划','#smart-week'],['当天日程与空档','time-blocks-calendar']],
+ review:[['长期目标','#cloud-goals'],['明日安排','review-next'],['成长趋势','growth-trends'],['本周复盘','review-week'],['预计与实际用时','review-time'],['导出记录','#export-open']]
+};
+function showPageTools(view){
+  const page=byId(view+'-view'),compact=byId('workspace').classList.contains('simple');
+  toolSheet.replaceChildren();
+  const head=element('header'),close=element('button','','关闭');
+  head.append(element('strong','',byId(view+'-title').textContent+'工具'),close);
+  close.onclick=()=>toolSheet.close();toolSheet.append(head);
+  function addChoice(label,run,cls=''){
+    const b=element('button',cls,label);b.type='button';b.onclick=()=>{toolSheet.close();run()};toolSheet.append(b);
+  }
+  for(const [label,key] of panelActions[view])addChoice(label,()=>{
+    if(key.startsWith('#'))return document.querySelector(key)?.click();
+    if(key.startsWith('@')){
+      revealTool(page,key);
+      if(key==='@board')byId(state.catalogMode==='board'?'catalog-list-mode':'catalog-board-mode').click();
+      else{byId('catalog-list-mode').click();if(!bulkTasks.active)byId('bulk-tasks').querySelector('button')?.click()}
+      return;
+    }
+    revealTool(page,key);
+    const node=byId(key);
+    if(node.tagName==='DETAILS')node.open=true;
+    const target=key==='review-week'||key==='review-time'||key==='review-next'?node.closest('section')||node:node;
+    target.scrollIntoView({block:'start'});
+  });
+  if(compact&&page.dataset.panel)addChoice('收起当前工具',()=>{revealTool(page,'');window.scrollTo(0,0)},'sheet-option');
+  addChoice(compact?'切换到完整模式':'切换到简洁模式',()=>{
+    density=compact?'full':'simple';try{localStorage.setItem('workbench-density',density)}catch{}
+    layoutMode();
+  },'sheet-option');
+  toolSheet.showModal();
+}
+toolSheet.onclick=e=>{if(e.target===toolSheet&&e.clientX<toolSheet.getBoundingClientRect().left)toolSheet.close()};
+document.addEventListener('coach-reset',()=>toolSheet.close());
+for(const view of Object.keys(panelActions)){
+  const page=byId(view+'-view'),b=element('button','page-tools','工具');
+  b.type='button';b.setAttribute('aria-haspopup','dialog');b.onclick=()=>showPageTools(view);
+  page.querySelector('.view-header').append(b);
 }
 for(const [view,id,label] of [["tasks","cloud-tools","工具中心"],["review","cloud-goals","长期目标"]]){
   const page=byId(view+"-view"), shortcut=element("button","secondary-button cloud-shortcut",label);
@@ -1702,7 +1756,7 @@ for(const [view,id,label] of [["tasks","cloud-tools","工具中心"],["review","
   page.querySelector(".view-header").append(shortcut);
   shortcut.onclick=()=>{
     if(view==="tasks")return byId("resources-entry").querySelector("button").click();
-    if(!page.classList.contains("expanded-tools"))page.querySelector(".mobile-tools-toggle").click();
+    revealTool(page,"goals-panel");
     const target=page.querySelector(".goals-disclosure");
     target.open=true;target.scrollIntoView({block:"start"});target.querySelector("summary").focus({preventScroll:true});
   };

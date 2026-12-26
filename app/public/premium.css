@@ -1089,3 +1089,54 @@ background:radial-gradient(ellipse at 78% 120%,var(--glow),transparent 46%),line
 .week-draft section label{justify-content:flex-start;overflow-wrap:anywhere}
 .week-draft input[type=checkbox]{flex:0 0 20px;width:20px;height:20px;accent-color:#086859}
 #local-week{min-height:40px;margin:4px 0 8px;width:100%}
+
+/* 页面工具与简洁模式 */
+#workspace .view-header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:22px}
+#workspace .view-header .page-tools{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:8px 13px;border:1px solid #c6ddd9;background:#f6fbfa;border-radius:14px;color:#15564f;font-weight:650;font-size:14px}
+.page-tools:before{content:"";width:12px;height:12px;background:radial-gradient(circle,#157369 2px,transparent 2.4px) 0 0/6px 6px}
+.tool-sheet{position:fixed;inset:0 0 0 auto;width:min(86vw,350px);max-width:none;height:100dvh;max-height:none;margin:0;padding:30px 20px;box-sizing:border-box;border:0;background:#f6faf9;color:#142f42;box-shadow:-10px 0 60px #0c273124}
+.tool-sheet::backdrop{background:#10293b55}
+.tool-sheet header{display:flex;align-items:center;justify-content:space-between;margin:0 0 24px;font-size:21px}
+.tool-sheet button{font:inherit;color:inherit;border:0;min-height:46px;cursor:pointer}
+.tool-sheet header button{background:transparent;font-size:14px;color:#116557}
+.tool-sheet>button{display:flex;width:100%;justify-content:space-between;align-items:center;text-align:left;padding:15px 17px;margin-bottom:9px;border:1px solid #e1ebe9;background:#fff;border-radius:15px}
+.tool-sheet>button:after{content:"›";color:#52827d;font-size:20px}
+.tool-sheet>button:hover,.tool-sheet>button:active{background:#e1f3ee}
+.tool-sheet .sheet-option{margin-top:24px;background:#e5f4f0;color:#115a50}
+@media(prefers-reduced-motion:no-preference){.tool-sheet[open]{animation:toolEnter .23s ease-out}@keyframes toolEnter{from{transform:translateX(100%);opacity:.45}}}
+#workspace .today-main,#workspace .today-side,#workspace .review-layout,#workspace .review-tools{gap:22px}
+#workspace .task-row{padding-block:16px}
+#workspace .view :is(details,.panel){scroll-margin-top:112px}
+
+#workspace.simple :is(.cloud-shortcut,#export-open,#catalog-tools,#catalog-list-hint,#ai-inbox:not([open])),
+#workspace.simple #today-view:not(.expanded-tools) .today-side,
+#workspace.simple #week-view:not(.expanded-tools) #time-blocks-calendar,
+#workspace.simple #tasks-view:not([data-panel="@board"]):not(:has(#catalog-board-mode[aria-pressed=true])) .catalog-view-switch,
+#workspace.simple #tasks-view:not([data-panel="@bulk"]):not(:has(#bulk-tasks [aria-pressed=true])) #bulk-tasks,
+#workspace.simple #review-view:not([data-panel="review-next"]) .review-card-next,
+#workspace.simple #review-view:not([data-panel="growth-trends"]):not([data-panel="goals-panel"]) .review-tools,
+#workspace.simple #review-view:not([data-panel="growth-trends"]) #growth-trends,
+#workspace.simple #review-view:not([data-panel="goals-panel"]) #goals-panel,
+#workspace.simple #review-view:not([data-panel="review-week"]):not([data-panel="review-time"]) .review-layout:not(.review-start),
+#workspace.simple #review-view:not([data-panel="review-week"]) [aria-labelledby="review-week-title"],
+#workspace.simple #review-view:not([data-panel="review-time"]) [aria-labelledby="review-time-title"]{display:none!important}
+#workspace.simple :is(.today-layout,.review-start,.review-tools,.review-layout){grid-template-columns:minmax(0,1fr)}
+#workspace.simple .view{max-width:940px;margin-inline:auto}
+#workspace.simple .today-side{order:3}
+#workspace.simple #today-view:not([data-panel="upcoming-tasks-fold"]):not([data-panel="inbox-tasks-fold"]) .continuation-panel,
+#workspace.simple #today-view:is([data-panel="upcoming-tasks-fold"],[data-panel="inbox-tasks-fold"],[data-panel="ai-inbox"]) .daily-tools{display:none!important}
+#workspace.simple .today-side .fold-panel>details:not(.chosen-tool){display:none}
+
+
+@media(max-width:760px){
+ #workspace .view-header{gap:8px;margin:6px 0 20px}
+ #workspace .view-header .page-tools{padding-inline:10px}
+ #workspace .week-header .week-controls{order:4;flex-basis:100%}
+ #workspace .view-header .today-identity,#workspace #tasks-title{margin-right:auto}
+ #workspace .home-actions{gap:6px}
+ #workspace .today-main,#workspace .review-layout{gap:18px}
+ #workspace .panel{padding-block:18px}
+ #workspace .task-row{padding-block:15px}
+ #workspace #journal-text{height:175px}
+ #workspace.simple .review-start{margin-top:8px}
+}

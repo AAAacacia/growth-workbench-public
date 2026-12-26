@@ -113,7 +113,7 @@ public class MainActivity extends Activity {
         TextView v=label(text,14,0xffe0e4f7,false);
         v.setPadding(dp(4),dp(9),0,dp(24));return v;
     }
-    private final String[][] sections={{"计划","日程","复盘","工具中心","长期目标","智能周计划"},{"今天","任务","日历","复盘","工具中心","长期目标","智能周计划"}};
+    private final String[][] sections={{"计划","日程","复盘","工具中心","长期目标","智能周计划","任务收集箱","查找任务"},{"今天","任务","日历","复盘","工具中心","长期目标","智能周计划"}};
     private final String[] routes={"today","tasks","week","review","tasks","review","week"};
     private void refreshTitle(){
         pages[0].evaluateJavascript("Array.from(document.querySelectorAll('nav button')).findIndex(b=>b.classList.contains('active'))",v->{
@@ -122,6 +122,10 @@ public class MainActivity extends Activity {
     }
     private void navigate(int index){
         WebView web=pages[mode];
+        if(mode==0&&index>=6){
+            web.evaluateJavascript("(()=>{document.querySelector('nav button').click();const x=document.getElementById('"+(index==6?"local-capture":"local-search")+"');x.open=true;requestAnimationFrame(()=>{x.scrollIntoView({block:'center'});x.querySelector('textarea,input').focus()})})()",null);
+            refreshTitle();return;
+        }
         if(mode==0&&index==5){
             web.evaluateJavascript("document.querySelector('nav button:nth-child(2)').click();document.getElementById('local-week').click()",null);
             refreshTitle();return;
@@ -143,13 +147,17 @@ public class MainActivity extends Activity {
         box.setPadding(dp(16),dp(44),dp(16),dp(36));scroll.addView(box);
         box.addView(action((mode==0?"本地":"云端")+"工作台      ×  收起",0xff1c284b,0xffffffff,d::dismiss));
         for(int i=0;i<sections[mode].length;i++){
+            if(i==0||i==(mode==0?3:4)){
+                TextView group=label(i==0?"日常":"常用工具",14,0xff28685f,true);
+                group.setPadding(dp(10),dp(22),0,dp(5));box.addView(group);
+            }
             final int index=i;
             TextView item=action(sections[mode][i],0xffffffff,0xff16233f,()->{d.dismiss();navigate(index);});
             LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
             params.topMargin=dp(8);box.addView(item,params);
             animateIn(item,18,0,30*i);
         }
-        box.addView(new View(this),1,dp(22));
+        box.addView(new View(this),1,dp(30));
         box.addView(action(mode==0?"切换到云端":"切换到本地",0xffd6f3eb,0xff10594c,()->{d.dismiss();choose(1-mode);}));
         box.addView(action("使用手册",0xfff6f7fc,0xff354083,()->{d.dismiss();manual();}));
         box.addView(action("更多   ·   备份与设置",0xfff6f7fc,0xff354083,()->{d.dismiss();menu();}));
@@ -352,7 +360,7 @@ public class MainActivity extends Activity {
         dialog.show();reader.loadUrl("file:///android_asset/guide.html");
     }
     private void menu(){
-        new AlertDialog.Builder(this).setTitle("成长工作台  2.5.0").setItems(new String[]{"刷新当前页面","备份本地数据","使用手册","系统日历提醒","基础指引","检查更新","前往 GitHub 下载","配置云端地址","进阶指引"},(d,i)->{
+        new AlertDialog.Builder(this).setTitle("成长工作台  2.6.0").setItems(new String[]{"刷新当前页面","备份本地数据","使用手册","系统日历提醒","基础指引","检查更新","前往 GitHub 下载","配置云端地址","进阶指引"},(d,i)->{
             if(i==5)checkUpdate();
             if(i==6)downloads();
             if(i==7)configure();
