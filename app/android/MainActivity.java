@@ -427,7 +427,7 @@ public class MainActivity extends Activity {
         }));
     }
     private void menu(){
-        new AlertDialog.Builder(this).setTitle("成长工作台  2.8.0").setItems(new String[]{"刷新当前页面","备份本地数据","使用手册","系统日历提醒","基础指引","检查更新","前往 GitHub 下载","配置云端地址","进阶指引"},(d,i)->{
+        new AlertDialog.Builder(this).setTitle("成长工作台  2.9.0").setItems(new String[]{"刷新当前页面","备份、恢复与回收站","使用手册","系统日历提醒","基础指引","检查更新","前往 GitHub 下载","配置云端地址","进阶指引"},(d,i)->{
             if(i==5)checkUpdate();
             if(i==6)downloads();
             if(i==7)configure();
@@ -436,17 +436,44 @@ public class MainActivity extends Activity {
             if(i==3)calendar.settings();
             if(i==0)pages[mode].loadUrl(mode==0?LOCAL:CLOUD);
             if(i==1){
-                if(pages[0]==null){toast("请先打开本地模式");return;}
-                startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType("application/json").putExtra(Intent.EXTRA_TITLE,"成长工作台-本地备份.json"),10);
+                if(!localReady()){toast("请先切换到本地模式");return;}
+                new AlertDialog.Builder(this).setTitle("本地数据").setItems(new String[]{"导出备份","从备份合并恢复","回收站 · 最近 30 项"},(dialog,index)->{
+                    if(!localReady())return;
+                    if(index==0)startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("application/json").putExtra(Intent.EXTRA_TITLE,"成长工作台-本地备份.json"),10);
+                    if(index==1)startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),11);
+                    if(index==2)pages[0].evaluateJavascript("openTrash()",null);
+                }).show();
             }
             if(i==2)manual();
         }).show();
     }
+    private boolean localReady(){
+        return mode==0&&pages[0]!=null&&LOCAL.equals(pages[0].getUrl());
+    }
+    private void readBackup(Intent data){
+        new Thread(()->{
+            try(InputStream in=getContentResolver().openInputStream(data.getData())){
+                ByteArrayOutputStream out=new ByteArrayOutputStream();
+                byte[] block=new byte[8192];
+                for(int n;(n=in.read(block))!=-1;){
+                    if(out.size()+n>8388608){runOnUiThread(()->toast("备份超过 8 MB，未导入"));return;}
+                    out.write(block,0,n);
+                }
+                String encoded=android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP);
+                runOnUiThread(()->{
+                    if(localReady())pages[0].evaluateJavascript("reviewBackup('"+encoded+"')",null);
+                    else toast("本地页面已关闭，未导入");
+                });
+            }catch(Exception e){runOnUiThread(()->toast("无法读取备份文件"));}
+        }).start();
+    }
     @Override protected void onActivityResult(int req,int result,Intent data){
         super.onActivityResult(req,result,data);
-        if(req!=10||result!=RESULT_OK||data==null||pages[0]==null||!LOCAL.equals(pages[0].getUrl()))return;
-        pages[0].evaluateJavascript("({pinnedTools:JSON.parse(localStorage.getItem('pinnedTools')||'[]'),tasks:JSON.parse(localStorage.getItem('growth-portable-1')||'[]'),notes:JSON.parse(localStorage.getItem('journal')||'{}'),focus:JSON.parse(localStorage.getItem('focus')||'{}')})",value->{
+        if(result!=RESULT_OK||data==null||data.getData()==null||!localReady())return;
+        if(req==11){readBackup(data);return;}
+        if(req!=10)return;
+        pages[0].evaluateJavascript("({format:'growth-local-2.9',pinnedTools:JSON.parse(localStorage.getItem('pinnedTools')||'[]'),tasks:JSON.parse(localStorage.getItem('growth-portable-1')||'[]'),notes:JSON.parse(localStorage.getItem('journal')||'{}'),focus:JSON.parse(localStorage.getItem('focus')||'{}')})",value->{
             try(OutputStream stream=getContentResolver().openOutputStream(data.getData())){
                 if(value==null||!value.startsWith("{"))throw new IOException();
                 stream.write(value.getBytes("UTF-8"));stream.flush();toast("本地备份已保存");

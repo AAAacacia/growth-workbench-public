@@ -369,9 +369,9 @@ function decorate(){
    }
    add(tools,'button','删除').onclick=()=>{
      if(t===editing)return alert('请先结束编辑')
-     tasks.splice(i,1);render(true)
+     if(!saveDeletion(t,i))return
      undo.textContent='已删除 1 项';undo.hidden=false;clearTimeout(expiry)
-     add(undo,'button','撤销').onclick=()=>{tasks.splice(i,0,t);render(true);undo.hidden=true}
+     add(undo,'button','撤销').onclick=()=>{recoverTask(t,i)}
      expiry=setTimeout(()=>undo.hidden=true,8000)
    }
  })
@@ -510,5 +510,88 @@ window.copyToLocal=rows=>{
  }
  if(!put(key,[...incoming,...tasks]))return false
  tasks.unshift(...incoming);render();return true
+}
+
+const binKey='growth-trash'
+function saveDeletion(t,i){
+ const old=get(binKey,[]),next=tasks.filter((_,j)=>j!==i)
+ if(blocked||!put(binKey,[t,...old.filter(x=>x.id!==t.id)].slice(0,30)))return false
+ if(!put(key,next)){put(binKey,old);return false}
+ tasks.splice(i,1);render(true);return true
+}
+function recoverTask(t,i=0){
+ if(blocked||tasks.some(x=>x.id===t.id))return false
+ const next=tasks.slice();next.splice(i,0,t)
+ if(!put(key,next))return false
+ tasks.splice(i,0,t);put(binKey,get(binKey,[]).filter(x=>x.id!==t.id))
+ undo.hidden=true;render(true);drawGoals();return true
+}
+function openTrash(){
+ const box=add(document.body,'dialog','')
+ box.style.cssText='width:min(90vw,420px);max-height:75vh;overflow:auto;border:0;border-radius:20px;background:Canvas;color:CanvasText;overflow-wrap:anywhere'
+ box.onclose=()=>box.remove()
+ const rows=get(binKey,[]).filter(t=>!tasks.some(x=>x.id===t.id))
+ add(box,'button','关闭').onclick=()=>box.close()
+ add(box,'h3','回收站 · '+rows.length+' 项')
+ if(!rows.length)add(box,'p','暂无删除记录。这里保留最近删除的 30 项任务。')
+ for(const t of rows){
+  const row=add(box,'p',(t.day||'未排期')+' · '+t.task+' ')
+  add(row,'button','恢复').onclick=()=>{if(recoverTask(t)){box.close();alert('已恢复到原计划日期')}}
+ }
+ box.showModal()
+}
+function reviewBackup(encoded){
+ if(blocked||editing||$('note').value!==(notes[$('on').value]||''))return alert('请先保存编辑内容并确认本地数据可用')
+ const record=x=>x&&typeof x==='object'&&!Array.isArray(x)
+ const date=x=>typeof x==='string'&&/^\d{4}-\d\d-\d\d$/.test(x)&&new Date(x).toISOString().slice(0,10)===x
+ const check=ok=>{if(!ok)throw Error()}
+ const merged=tasks.slice(),journal={...notes},tools=pinned.slice(),writes=[]
+ let skipped=0
+ try{
+  const b=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))))
+  check(record(b)&&(!b.format||b.format==='growth-local-2.9')&&Array.isArray(b.tasks)&&record(b.notes)&&Array.isArray(b.pinnedTools??[]))
+  const ids=new Set(tasks.map(t=>String(t.id)))
+  for(const x of b.tasks){
+   check(record(x)&&typeof x.task==='string'&&x.task.trim()&&typeof x.done==='boolean')
+   const t={task:x.task,done:x.done,steps:x.steps??[]}
+   for(const k of ['day','hour','memo','group','goal','deadline','shortcut']){
+    t[k]=x[k]??'';check(typeof t[k]==='string')
+   }
+   check((!t.day||date(t.day))&&(!t.hour||/^([01]\d|2[0-3]):[0-5]\d$/.test(t.hour)))
+   check(Array.isArray(t.steps)&&t.steps.every(s=>record(s)&&typeof s.name==='string'&&typeof s.done==='boolean'))
+   check(t.shortcut.split('\n').every(s=>!s.trim()||validDestination(s.trim())))
+   t.id=x.id??('legacy-'+JSON.stringify([t.task,t.day,t.hour]))
+   check((typeof t.id==='string'&&t.id.length)||Number.isSafeInteger(t.id))
+   if(ids.has(String(t.id))){skipped++;continue}
+   ids.add(String(t.id));merged.push(t)
+  }
+  for(const [d,v] of Object.entries(b.notes)){
+   check(date(d)&&typeof v==='string')
+   if(d in journal)skipped++;else journal[d]=v
+  }
+  for(const p of b.pinnedTools??[]){
+   check(record(p)&&typeof p.name==='string'&&typeof p.url==='string'&&validDestination(p.url))
+   if(tools.some(x=>x.url===p.url))skipped++;else tools.push({name:p.name,url:p.url})
+  }
+  if(b.focus!=null){check(record(b.focus));if(Object.keys(b.focus).length&&!Object.keys(get('focus',{})).length)writes.push(['focus',b.focus])}
+ }catch{return alert('文件格式或内容无效，未导入。请选择安卓本地导出的 JSON 备份。')}
+ const n=merged.length-tasks.length,m=Object.keys(journal).length-Object.keys(notes).length,p=tools.length-pinned.length
+ if(!n&&!m&&!p&&!writes.length)return alert('没有需要新增的记录，本机数据保持不变。')
+ if(!confirm('合并到本机？\n新增任务 '+n+' 项、笔记 '+m+' 天、常用工具 '+p+' 个。'+(writes.length?'含旧版专注记录。':'')+'\n跳过重复记录 '+skipped+' 条，保留本机版本。请只恢复可信文件。'))return
+ if(n)writes.push([key,merged])
+ if(m)writes.push(['journal',journal])
+ if(p)writes.push(['pinnedTools',tools])
+ const previous=[]
+ try{
+  for(const [k,v] of writes){
+   const old=localStorage.getItem(k)
+   localStorage.setItem(k,JSON.stringify(v));previous.unshift([k,old])
+  }
+ }catch{
+  for(const [k,v] of previous)v===null?localStorage.removeItem(k):localStorage.setItem(k,v)
+  return alert('保存失败，已取消合并。请检查存储空间。')
+ }
+ tasks.splice(0,tasks.length,...merged);Object.assign(notes,journal);pinned=tools
+ render();drawGoals();review();alert('恢复完成，数据仅保存到本机。')
 }
 </script>
