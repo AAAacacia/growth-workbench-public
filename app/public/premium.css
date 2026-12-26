@@ -1108,7 +1108,7 @@ background:radial-gradient(ellipse at 78% 120%,var(--glow),transparent 46%),line
 #workspace .task-row{padding-block:16px}
 #workspace .view :is(details,.panel){scroll-margin-top:112px}
 
-#workspace.simple :is(.cloud-shortcut,#export-open,#catalog-tools,#catalog-list-hint,#ai-inbox:not([open])),
+#workspace.simple :is(.cloud-shortcut,#export-open,#catalog-tools,#catalog-list-hint),
 #workspace.simple #today-view:not(.expanded-tools) .today-side,
 #workspace.simple #week-view:not(.expanded-tools) #time-blocks-calendar,
 #workspace.simple #tasks-view:not([data-panel="@board"]):not(:has(#catalog-board-mode[aria-pressed=true])) .catalog-view-switch,
@@ -1140,3 +1140,43 @@ background:radial-gradient(ellipse at 78% 120%,var(--glow),transparent 46%),line
  #workspace #journal-text{height:175px}
  #workspace.simple .review-start{margin-top:8px}
 }
+
+/* 专注阅读与按需展开 */
+#workspace .workspace-content{box-sizing:border-box;width:min(100% - clamp(40px,9vw,144px),1140px);margin-inline:auto;padding-inline:0;padding-top:clamp(28px,4vw,58px)}
+#workspace.simple .view{max-width:844px}
+#workspace .view-header{margin-bottom:26px}
+#workspace .today-main,#workspace .review-layout,#workspace .review-tools{gap:26px}
+#workspace .task-row{padding-block:19px}
+#workspace .panel:not(.panel .panel){padding-inline:clamp(18px,2.5vw,32px)}
+#workspace #ai-inbox{display:block!important;margin:16px 0 12px;background:#eff8f5;border:1px solid #cde8df;border-radius:15px;padding:0 15px;color:#0e534a}
+#workspace #ai-inbox summary{display:flex;align-items:center;gap:10px;list-style:none;font-size:14px;font-weight:650;padding:13px 0}
+#workspace #ai-inbox summary:before{content:'AI';font-size:12px;letter-spacing:.04em;background:#0f6057;color:white;padding:5px 7px;border-radius:8px}
+#workspace #ai-inbox summary:after{content:'＋';margin-left:auto}
+#workspace #ai-inbox[open] summary:after{content:'−'}
+#workspace #ai-inbox[open]{padding-bottom:14px}
+#workspace #ai-inbox .ai-preview,#workspace .coach-send{background:#09594e;color:white;border-radius:10px;padding:11px 15px}
+#workspace #coach-review{padding:18px;margin-block:16px;background:linear-gradient(125deg,#e8f6f1,#f2f6fb);border:1px solid #cce4db;border-radius:18px;color:#123c46}
+#workspace #coach-review .coach-actions{gap:9px;flex-wrap:wrap}
+#workspace #coach-review .coach-actions button{background:white;color:#125951;border:1px solid #cde3dc;border-radius:11px;min-height:42px}
+.tool-sheet{width:min(89vw,386px);padding:clamp(22px,5vw,34px) 22px;background:#f8fafb}
+.tool-sheet header{margin-bottom:24px}
+.tool-sheet>button.intent{gap:14px;align-items:center;padding:20px 17px;margin-bottom:14px;border-radius:18px}
+.intent span{display:grid;gap:6px}
+.intent strong{font-size:16px;color:#102f45}
+.intent small{font-size:13px;line-height:1.55;color:#53697c}
+.intent:first-of-type{background:linear-gradient(120deg,#e2f5ed,#f0f9f6);border-color:#b8e1d5}
+.tool-sheet details{margin:22px 0 10px;padding:4px 12px;border-block:1px solid #dfe8e6}
+.tool-sheet summary{padding:15px 0;cursor:pointer;color:#364d61;font-weight:600}
+.tool-sheet details button{display:block;width:100%;background:none;text-align:left;padding:12px 0;color:#145e55}
+.tool-sheet .sheet-option{margin:12px 0 0;background:none;border:0;color:#496172;padding:10px 12px;font-size:14px}
+@media(max-width:760px){
+ #workspace .workspace-content{width:100%;padding-inline:clamp(16px,5.4vw,28px)}
+ #workspace .view-header{margin:4px 0 22px}
+ #workspace .today-main,#workspace .review-layout{gap:20px}
+ #workspace .panel:not(.panel .panel){padding-inline:16px}
+ #workspace .task-row{padding-block:16px}
+ #workspace #coach-review{padding:14px}
+ #workspace #coach-review .coach-actions{display:flex}
+ #workspace #coach-review .coach-actions button{flex:1 1 110px}
+}
+@media(max-width:380px){#workspace .workspace-content{padding-inline:14px}#workspace .panel:not(.panel .panel){padding-inline:12px}}

@@ -144,19 +144,35 @@ public class MainActivity extends Activity {
         d.setCanceledOnTouchOutside(true);
         ScrollView scroll=new ScrollView(this);
         LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(16),dp(44),dp(16),dp(36));scroll.addView(box);
+        box.setPadding(dp(22),dp(50),dp(22),dp(42));scroll.addView(box);
         box.addView(action((mode==0?"本地":"云端")+"工作台      ×  收起",0xff1c284b,0xffffffff,d::dismiss));
+        LinearLayout extra=new LinearLayout(this);
+        extra.setOrientation(LinearLayout.VERTICAL);extra.setVisibility(View.GONE);
+        int daily=mode==0?3:4;
         for(int i=0;i<sections[mode].length;i++){
-            if(i==0||i==(mode==0?3:4)){
+            if(i==0){
                 TextView group=label(i==0?"日常":"常用工具",14,0xff28685f,true);
                 group.setPadding(dp(10),dp(22),0,dp(5));box.addView(group);
             }
             final int index=i;
-            TextView item=action(sections[mode][i],0xffffffff,0xff16233f,()->{d.dismiss();navigate(index);});
+            String text=sections[mode][i];
+            if(text.equals("工具中心"))text="打开常用网址";
+            if(text.equals("智能周计划"))text="安排未来七天";
+            if(text.equals("长期目标"))text="拆解长期目标";
+            if(text.equals("任务收集箱"))text="粘贴多条任务";
+            TextView item=action(text,0xffffffff,0xff16233f,()->{d.dismiss();navigate(index);});
             LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
-            params.topMargin=dp(8);box.addView(item,params);
+            params.topMargin=dp(12);(i<daily?box:extra).addView(item,params);
             animateIn(item,18,0,30*i);
         }
+        box.addView(new View(this),1,dp(18));
+        TextView expand=action("计划与工具   ＋",0xffe7f4f0,0xff125c51,()->{});
+        expand.setOnClickListener(v->{
+            boolean open=extra.getVisibility()==View.GONE;
+            extra.setVisibility(open?View.VISIBLE:View.GONE);
+            expand.setText(open?"收起工具   −":"计划与工具   ＋");
+        });
+        box.addView(expand);box.addView(extra);
         box.addView(new View(this),1,dp(30));
         box.addView(action(mode==0?"切换到云端":"切换到本地",0xffd6f3eb,0xff10594c,()->{d.dismiss();choose(1-mode);}));
         box.addView(action("使用手册",0xfff6f7fc,0xff354083,()->{d.dismiss();manual();}));
@@ -177,8 +193,8 @@ public class MainActivity extends Activity {
           "写下“做两道高数题”，点添加。只写标题就够了，时间可以以后再定。",
           "点右上角 ☰，本地选日程，云端选日历。点日期查看安排，做完后打勾。",
           "在复盘写下一条收获。需要工具关联和提醒时，再从 ☰ → 更多打开进阶指引。",
-          "本地 → ☰ → 工具中心。任务中的链接会自动汇总，常用的点置顶。",
-          "本地计划展开详细模式可关联多个工具。想分阶段安排，打开 ☰ → 长期目标，填名称和日期，预览后确认。",
+          "本地 → ☰ → 计划与工具 → 打开常用网址。任务中的链接会自动汇总，常用的点置顶。",
+          "本地计划展开详细模式可关联多个工具。想分阶段安排，打开 ☰ → 计划与工具 → 拆解长期目标，填名称和日期，预览后确认。",
           "顶部提醒可以开启全天清单或定时通知。已设日历提醒的事项不必再设一次。"
         };
         AlertDialog.Builder card=new AlertDialog.Builder(this)
@@ -360,7 +376,7 @@ public class MainActivity extends Activity {
         dialog.show();reader.loadUrl("file:///android_asset/guide.html");
     }
     private void menu(){
-        new AlertDialog.Builder(this).setTitle("成长工作台  2.6.0").setItems(new String[]{"刷新当前页面","备份本地数据","使用手册","系统日历提醒","基础指引","检查更新","前往 GitHub 下载","配置云端地址","进阶指引"},(d,i)->{
+        new AlertDialog.Builder(this).setTitle("成长工作台  2.7.0").setItems(new String[]{"刷新当前页面","备份本地数据","使用手册","系统日历提醒","基础指引","检查更新","前往 GitHub 下载","配置云端地址","进阶指引"},(d,i)->{
             if(i==5)checkUpdate();
             if(i==6)downloads();
             if(i==7)configure();

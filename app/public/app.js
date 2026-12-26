@@ -1708,10 +1708,24 @@ function revealTool(page,key){
   page.classList.toggle('expanded-tools',!!key);page.dataset.panel=key;
 }
 const panelActions={
- today:[['时间预算','budget-fold'],['今日日程与空档','blocks-fold'],['习惯打卡','habits-fold'],['学习复习','study-fold'],['待安排','inbox-tasks-fold'],['接下来','upcoming-tasks-fold'],['任务收集箱','ai-inbox']],
- tasks:[['工具中心','#cloud-tools'],['清单管理','#list-manager-open'],['任务模板','#templates-entry button'],['看板与列表','@board'],['批量改期','@bulk']],
- week:[['智能周计划','#smart-week'],['当天日程与空档','time-blocks-calendar']],
- review:[['长期目标','#cloud-goals'],['明日安排','review-next'],['成长趋势','growth-trends'],['本周复盘','review-week'],['预计与实际用时','review-time'],['导出记录','#export-open']]
+ today:[
+  ['找一段空闲时间','blocks-fold','查看今天的日程和空档'],
+  ['给今天留出时间','budget-fold','设定今天能用多少分钟'],
+  ['打卡今天的习惯','habits-fold','记录一次完成，查看坚持情况'],
+  ['复习学过的内容','study-fold'],['查看还没排期的任务','inbox-tasks-fold'],['看看接下来的安排','upcoming-tasks-fold']],
+ tasks:[
+  ['打开常用网址','#cloud-tools','从任务里找链接，收藏后可以复用'],
+  ['一起调整日期','@bulk','勾选几件事，一次改期'],
+  ['切换看板或列表','@board','按进度分栏，或回到任务列表'],
+  ['整理清单','#list-manager-open'],['套用任务模板','#templates-entry button']],
+ week:[
+  ['安排未来七天','#smart-week','按空余时间分配任务，确认后生效'],
+  ['看看当天的空档','time-blocks-calendar','查看日程，找到能插入任务的时间']],
+ review:[
+  ['拆解长期目标','#cloud-goals','定个截止日，可选 AI 生成阶段任务'],
+  ['看看这周做了什么','review-week','对照每天的计划和实际完成情况'],
+  ['安排明天','review-next','把没做完的事接着排下去'],
+  ['看成长趋势','growth-trends'],['对比预计和实际用时','review-time'],['导出复盘记录','#export-open']]
 };
 function showPageTools(view){
   const page=byId(view+'-view'),compact=byId('workspace').classList.contains('simple');
@@ -1719,10 +1733,17 @@ function showPageTools(view){
   const head=element('header'),close=element('button','','关闭');
   head.append(element('strong','',byId(view+'-title').textContent+'工具'),close);
   close.onclick=()=>toolSheet.close();toolSheet.append(head);
-  function addChoice(label,run,cls=''){
-    const b=element('button',cls,label);b.type='button';b.onclick=()=>{toolSheet.close();run()};toolSheet.append(b);
+  const other=element('details');
+  other.append(element('summary','','更多操作'));
+  function addChoice(label,run,cls='',hint=''){
+    const b=element('button',cls,label);b.type='button';b.onclick=()=>{toolSheet.close();run()};
+    if(hint){
+      const text=element('span');text.append(element('strong','',label),element('small','',hint));
+      b.className='intent';b.replaceChildren(text);
+    }
+    (hint||cls?toolSheet:other).append(b);
   }
-  for(const [label,key] of panelActions[view])addChoice(label,()=>{
+  for(const [label,key,hint] of panelActions[view])addChoice(label,()=>{
     if(key.startsWith('#'))return document.querySelector(key)?.click();
     if(key.startsWith('@')){
       revealTool(page,key);
@@ -1735,7 +1756,8 @@ function showPageTools(view){
     if(node.tagName==='DETAILS')node.open=true;
     const target=key==='review-week'||key==='review-time'||key==='review-next'?node.closest('section')||node:node;
     target.scrollIntoView({block:'start'});
-  });
+  },'',hint);
+  if(other.childElementCount>1)toolSheet.append(other);
   if(compact&&page.dataset.panel)addChoice('收起当前工具',()=>{revealTool(page,'');window.scrollTo(0,0)},'sheet-option');
   addChoice(compact?'切换到完整模式':'切换到简洁模式',()=>{
     density=compact?'full':'simple';try{localStorage.setItem('workbench-density',density)}catch{}

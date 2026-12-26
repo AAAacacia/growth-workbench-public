@@ -119,6 +119,13 @@ body>header{margin-bottom:22px;padding:22px}
 #local-search[open],#local-capture[open]{margin:18px 0;padding:14px;border-radius:16px;background:#edf6f3;color:#124f4c}
 #local-search[open] summary,#local-capture[open] summary{background:none;border:0;padding-left:0}
 #agendaBar{margin-block:20px}
+body{padding:22px clamp(18px,6vw,38px) 48px;max-width:820px;margin-inline:auto}
+body>header{margin-bottom:26px;padding:24px}
+#items article{margin-block:19px;padding:20px}
+#filters{gap:8px;margin-block:22px}
+#filters button{flex:1;padding:10px 5px}
+#roadCards article,#roadEditor,#log{padding:20px;margin:22px 0}
+@media(max-width:360px){body{padding-inline:14px}#items article{padding:15px}}
 </style>
 <nav><button class="active">计划</button><button>日程</button><button>复盘</button><button>工具中心</button><button>长期目标</button></nav>
 <section id="roadmap" hidden>

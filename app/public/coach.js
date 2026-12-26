@@ -139,7 +139,7 @@ export function installCoach({state,api,savePlan,newId,draftTask}) {
   output.setAttribute('aria-live','polite');
   panels.push(output);
   const header=document.createElement('div'), title=document.createElement('strong');
-  title.textContent='AI 学习教练';
+  title.textContent='AI 帮我复盘';
   header.append(title,stateText);
   const controls=document.createElement('div');
   controls.className='coach-actions';
@@ -257,7 +257,7 @@ export function installCoach({state,api,savePlan,newId,draftTask}) {
       if(owner===state.accountVersion&&paste.value.trim()===note)paste.value='';
     });
   }
-  results.before(button('按行预览',()=>previewNotice(results,paste.value.trim())),button('预览待办请求',async()=>{
+  results.before(button('按行预览',()=>previewNotice(results,paste.value.trim())),button('AI 提取预览',async()=>{
     const note=paste.value.trim(),box=document.createElement('div');
     results.replaceChildren(box);
     if(!note)return box.append(line('请先粘贴文字。'));
@@ -276,6 +276,7 @@ export function installCoach({state,api,savePlan,newId,draftTask}) {
       }
     });
   }),button('清空',clearInbox));
+  inbox.querySelectorAll('button')[1].classList.add('ai-preview');
   const clearDraft=()=>output.replaceChildren();
   for(const id of ['journal-prev','journal-next','journal-today','journal-date'])el(id).addEventListener(id==='journal-date'?'input':'click',()=>{include.checked=false;});
   note.addEventListener('input',clearDraft);
@@ -290,7 +291,7 @@ export function installCoach({state,api,savePlan,newId,draftTask}) {
   for(const goal of ['分析学习','总结笔记','制定明日计划','帮我起步','只剩15分钟','考考我']){
     const quick=goal==='只剩15分钟',quiz=goal==='考考我',start=goal==='帮我起步';
     const special=quick||quiz||start;
-    (special?practice:controls).append(button(goal,async()=>{
+    (special?practice:controls).append(button(({'分析学习':'分析完成情况','总结笔记':'提炼笔记','制定明日计划':'建议明日安排'})[goal]||goal,async()=>{
       const date=el('journal-date').value;
       const box=document.createElement('div');
       output.replaceChildren(box);
