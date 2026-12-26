@@ -947,11 +947,11 @@ async function refreshTasks() {
   const changes = state.changes;
   state.reading = true;
   try {
-    const { tasks, lists = [...new Set(tasks.map(({ list }) => list).filter(Boolean))], goals = [] } = await api("/api/tasks");
+    const { transferVersion=2, tasks, lists = [...new Set(tasks.map(({ list }) => list).filter(Boolean))], goals = [] } = await api("/api/tasks");
     if (version !== state.accountVersion || changes !== state.changes) return;
     tasks.sort(compareTasks);
     const day = dateKey(new Date());
-    if (JSON.stringify(tasks) !== JSON.stringify(state.tasks) || JSON.stringify(lists) !== JSON.stringify(state.lists)
+    if (!window.cloudPending || JSON.stringify(tasks) !== JSON.stringify(state.tasks) || JSON.stringify(lists) !== JSON.stringify(state.lists)
       || JSON.stringify(goals) !== JSON.stringify(state.goals) || day !== state.day) {
       if (state.day !== day && byId("task-date").value === state.day && !byId("task-title").value) {
         byId("task-date").value = day;
@@ -961,7 +961,14 @@ async function refreshTasks() {
       state.day = day;
       state.tasks = tasks;
       const account=state.user?.username;
-      window.cloudPending=()=>!account||state.user?.username!==account?null:{user:account,items:state.tasks.filter(t=>!t.completed&&!t.archived).map(t=>({title:t.title,date:t.plannedDate||'',notes:t.notes||''}))};
+      window.cloudPending=()=>!account||state.user?.username!==account?null:{
+        user:account,transferVersion,
+        items:state.tasks.filter(t=>!t.completed&&!t.archived).map(t=>({
+          title:t.title,date:t.plannedDate||'',notes:t.notes||'',
+          hour:t.slot?.startTime||'',group:t.list||'',
+          steps:(t.checklist||[]).map(s=>({name:s.title,done:s.completed}))
+        }))
+      };
       window.workbenchToday=()=>!account||state.user?.username!==account?null:state.tasks
         .filter(t=>!t.completed&&!t.archived&&(t.plannedDate===state.day||t.dueDate===state.day))
         .map(t=>[t.plannedDate===state.day&&t.slot?.startTime||t.dueDate===state.day&&t.dueTime||"",t.title])
@@ -1068,12 +1075,35 @@ window.copyToCloud=async(user,rows)=>{
   const current=window.cloudPending?.();
   if(!current||current.user!==user)return alert('账号已变化，请重新预览。');
   if(rows.some(t=>t.notes.length>2000||t.title.length>240))return alert('任务名称或备注过长，未复制。');
-  if(rows.some(t=>current.items.some(c=>c.title.trim()===t.title.trim()&&c.date===t.date)))return alert('存在重复任务，请重新预览。');
+  const rich=current.transferVersion===3;
+  const signature=t=>JSON.stringify([t.title.trim(),t.date,rich?t.hour||'':'']);
+  const known=new Set(current.items.map(signature));
+  const entries=[];
+  for(const t of rows){
+    const sig=signature(t);
+    if(known.has(sig))return alert('存在重复任务，请重新预览。');
+    known.add(sig);
+    const entry={id:createTaskId(),type:'create',title:t.title,plannedDate:t.date||null,notes:t.notes};
+    if(rich){
+      entry.list=t.group||'';
+      entry.checklist=(t.steps||[]).map(s=>({id:createTaskId(),title:s.name,completed:s.done}));
+      if(entry.list.length>80||entry.checklist.length>30||entry.checklist.some(s=>s.title.length>240))
+        return alert('请将清单名缩至 80 字内、步骤缩至 30 条以内，每条最多 240 字。');
+      if(t.hour){
+        const end=Number(t.hour.slice(0,2))*60+Number(t.hour.slice(3))+30;
+        if(!t.date||end>=1440)return alert('「'+t.title+'」需要计划日期和当天完整的 30 分钟时段，请调整后重试。');
+        entry.estimateMinutes=30;
+        entry.slot={startTime:t.hour,endTime:[Math.floor(end/60),end%60].map(x=>String(x).padStart(2,'0')).join(':')};
+      }
+    }
+    entries.push(entry);
+  }
+  if(new TextEncoder().encode(JSON.stringify(entries)).length>32500)return alert('本批内容较多，请分批复制。');
   transferring=true;
   try{
-    await savePlan('apply',{id:createTaskId(),entries:rows.map(t=>({id:createTaskId(),type:'create',title:t.title,plannedDate:t.date||null,notes:t.notes}))});
+    await savePlan('apply',{id:createTaskId(),entries});
     alert('已复制 '+rows.length+' 项到云端');
-  }catch{alert('未确认复制结果，请刷新检查后再试。')}
+  }catch(e){alert(e.status===409?'时段冲突，本批未保存。调整时间或取消勾选冲突项后重试。':e.status===400?e.message:'未确认复制结果，请刷新检查后再试。')}
   finally{transferring=false}
 };
 async function savePlan(action, payload) {

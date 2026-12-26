@@ -396,6 +396,8 @@ public class MainActivity extends Activity {
             try{
                 org.json.JSONObject account=new org.json.JSONObject(cloud);
                 org.json.JSONArray[] lists={new org.json.JSONArray(local),account.getJSONArray("items")};
+                boolean rich=account.optInt("transferVersion",2)==3;
+                int skipped=0;
                 java.util.HashSet<String> seen=new java.util.HashSet<>();
                 java.util.ArrayList<String> labels=new java.util.ArrayList<>();
                 java.util.ArrayList<org.json.JSONObject> choices=new java.util.ArrayList<>();
@@ -403,31 +405,54 @@ public class MainActivity extends Activity {
                     for(int j=0;j<lists[side].length();j++){
                         org.json.JSONObject task=lists[side].getJSONObject(j);
                         String title=task.getString("title"),date=task.optString("date","");
-                        if(seen.add(date+"|"+title.trim())&&side==source){
-                            labels.add((date.isEmpty()?"待安排":date)+"  ·  "+title);
+                        String hour=rich?task.optString("hour",""):"";
+                        boolean fresh=seen.add(date+"|"+hour+"|"+title.trim());
+                        if(side==source&&!fresh)skipped++;
+                        if(fresh&&side==source){
+                            String detail=date.isEmpty()?"待安排":date;
+                            if(!hour.isEmpty())detail+=" "+hour;
+                            String group=task.optString("group","");
+                            if(rich&&!group.isEmpty())detail+=" · "+group;
+                            org.json.JSONArray steps=task.optJSONArray("steps");
+                            if(rich&&steps!=null&&steps.length()>0){
+                                int done=0;
+                                for(int k=0;k<steps.length();k++)if(steps.getJSONObject(k).optBoolean("done"))done++;
+                                detail+=" · 步骤 "+done+"/"+steps.length();
+                            }
+                            labels.add(title+"\n"+detail);
+                            if(!rich){
+                                task.remove("hour");
+                                task.remove("steps");
+                                task.remove("group");
+                            }
                             choices.add(task);
                         }
                     }
                 }
-                if(choices.isEmpty()){toast("没有可复制的新待办，同名同日期已跳过");return;}
+                if(choices.isEmpty()){toast("没有新待办，已跳过重复项 "+skipped+" 条");return;}
                 boolean[] selected=new boolean[choices.size()];
                 String user=account.getString("user");
-                new AlertDialog.Builder(this).setTitle((source==0?"复制到云端 ":"从云端复制 ")+user+"\n仅标题、计划日期、备注和链接 · 最多16项")
+                new AlertDialog.Builder(this).setTitle((source==0?"复制到云端 ":"从云端复制 ")+user+"\n可选 "+choices.size()+" · 跳过 "+skipped+" · 最多 16 项")
                 .setMultiChoiceItems(labels.toArray(new String[0]),selected,(d,i,v)->selected[i]=v)
-                .setNegativeButton("取消",null).setPositiveButton("确认复制",(d,i)->{
+                .setNegativeButton("取消",null).setPositiveButton("下一步",(d,i)->{
                     org.json.JSONArray data=new org.json.JSONArray();
                     for(int k=0;k<selected.length;k++)if(selected[k])data.put(choices.get(k));
                     if(data.length()==0||data.length()>16){toast("请选择 1 至 16 项");return;}
                     if(mode!=1||!CLOUD.equals(pages[1].getUrl())||!LOCAL.equals(pages[0].getUrl()))return;
                     String json=org.json.JSONObject.quote(data.toString());
+                    new AlertDialog.Builder(this).setTitle("复制 "+data.length()+" 项 · "+user)
+                    .setMessage((rich?"包含标题、计划日期、备注、链接、清单和步骤进度。定时任务按开始时间安排 30 分钟。":"旧版服务仅复制标题、日期、备注和链接，时间、清单和步骤不会复制。")+"原任务保留。")
+                    .setNegativeButton("取消",null).setPositiveButton("复制",(ok,which)->{
+                    if(mode!=1||!CLOUD.equals(pages[1].getUrl())||!LOCAL.equals(pages[0].getUrl()))return;
                     if(source==0)pages[1].evaluateJavascript("window.copyToCloud("+org.json.JSONObject.quote(user)+",JSON.parse("+json+"))",null);
                     else pages[0].evaluateJavascript("window.copyToLocal(JSON.parse("+json+"))",result->toast("true".equals(result)?"已复制到本地计划":"未复制，请检查任务或存储空间"));
+                    }).show();
                 }).show();
             }catch(Exception e){toast("请先登录并等待两端任务加载完成");}
         }));
     }
     private void menu(){
-        new AlertDialog.Builder(this).setTitle("成长工作台  2.9.0").setItems(new String[]{"刷新当前页面","备份、恢复与回收站","使用手册","系统日历提醒","基础指引","检查更新","前往 GitHub 下载","配置云端地址","进阶指引"},(d,i)->{
+        new AlertDialog.Builder(this).setTitle("成长工作台  3.0.0").setItems(new String[]{"刷新当前页面","备份、恢复与回收站","使用手册","系统日历提醒","基础指引","检查更新","前往 GitHub 下载","配置云端地址","进阶指引"},(d,i)->{
             if(i==5)checkUpdate();
             if(i==6)downloads();
             if(i==7)configure();

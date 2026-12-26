@@ -498,15 +498,18 @@ form.addEventListener('reset',()=>setTimeout(()=>{
    if(page===1)expandForm(false)
  }
 },0))
-window.localPending=()=>blocked?null:tasks.filter(t=>!t.done).map(t=>({title:t.task,date:t.day||'',notes:[t.memo,t.shortcut].filter(Boolean).join('\n')}))
+window.localPending=()=>blocked?null:tasks.filter(t=>!t.done).map(t=>({title:t.task,date:t.day||'',hour:t.hour||'',group:t.group||'',steps:t.steps||[],notes:[t.memo,t.shortcut].filter(Boolean).join('\n')}))
 window.copyToLocal=rows=>{
  if(blocked||!Array.isArray(rows)||!rows.length||rows.length>16)return false
  const incoming=[]
  for(const t of rows){
   if(typeof t.title!=='string'||!t.title.trim()||t.title.length>240||typeof t.notes!=='string'||t.notes.length>2000||typeof t.date!=='string'||(t.date&&!/^\d{4}-\d{2}-\d{2}$/.test(t.date)))return false
-  if([...tasks,...incoming].some(x=>!x.done&&x.task.trim()===t.title.trim()&&(x.day||'')===t.date))return false
+  const {hour='',group='',steps=[]}=t
+  if(typeof hour!=='string'||(hour&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(hour))||typeof group!=='string'||group.length>80)return false
+  if(!Array.isArray(steps)||steps.length>30||steps.some(s=>!s||typeof s.name!=='string'||typeof s.done!=='boolean'))return false
+  if([...tasks,...incoming].some(x=>!x.done&&x.task.trim()===t.title.trim()&&(x.day||'')===t.date&&(t.hour===undefined||(x.hour||'')===hour)))return false
   const lines=t.notes.split(/\r?\n/)
-  incoming.push({id:Date.now()+'-'+Math.random(),task:t.title,day:t.date,hour:'',goal:'',group:'',steps:[],done:false,memo:lines.filter(l=>!validDestination(l)).join('\n'),shortcut:lines.filter(l=>validDestination(l)).join('\n')})
+  incoming.push({id:Date.now()+'-'+Math.random(),task:t.title,day:t.date,hour,goal:'',group,steps,done:false,memo:lines.filter(l=>!validDestination(l)).join('\n'),shortcut:lines.filter(l=>validDestination(l)).join('\n')})
  }
  if(!put(key,[...incoming,...tasks]))return false
  tasks.unshift(...incoming);render();return true

@@ -1007,6 +1007,7 @@ function planEntry(input) {
   if (input.type === 'create') {
     return {
       type: 'create', id, ...newScheduleFields(input),
+      ...(Object.hasOwn(input,'checklist') && {checklist:taskChecklist(input.checklist)}),
       ...(Object.hasOwn(input,'notes') && {notes:taskText(input.notes,'备注',2000)}),
       ...(Object.hasOwn(input, 'list') && { list: taskList(input.list) }),
       ...(Object.hasOwn(input, 'goalId') && { goalId: taskGoal(input.goalId) }),
@@ -1409,6 +1410,7 @@ async function run(request, response) {
   }
   if (pathname === '/api/tasks' && method === 'GET') {
     const snapshot = transaction(() => ({
+      transferVersion: 3,
       tasks: queries.listTasks.all(user.id).map(publicTask),
       lists: listNames(user.id),
       ...goalStore.list(user.id),
