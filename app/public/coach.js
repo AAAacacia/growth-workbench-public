@@ -1,3 +1,65 @@
+// 通知收集箱，安卓离线版本也使用这段代码。
+function noticeDate(text,day){
+  const m=text.match(/今天|明天|后天|(?:(\d{4})[-年/])?(\d{1,2})[-月/](\d{1,2})日?/);
+  if(!m)return '';
+  const iso=d=>d.toISOString().slice(0,10);
+  if(!m[2])return iso(new Date(Date.parse(day)+['今天','明天','后天'].indexOf(m[0])*86400000));
+  const date=(m[1]||day.slice(0,4))+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');
+  return Number.isFinite(Date.parse(date))&&iso(new Date(date))===date?date:'';
+}
+function noticePreview(box,source,parts,day,existing,commit,offline=false){
+  const append=(parent,tag,text='')=>{const e=document.createElement(tag);e.textContent=text;parent.append(e);return e};
+  const urlRx=/https?:\/\/[^\s<>"，。；、！】）]+/gi;
+  const links=[...new Set((source.match(urlRx)||[]).filter(s=>{try{const u=new URL(s);return !u.username&&!u.password}catch{return false}}))];
+  const lines=source.split(/[\n；]+/).map(s=>s.trim()).filter(Boolean);
+  const items=parts||lines.filter(s=>s.replace(urlRx,'').trim()&&!/^(已取消|已完成|取消：)/.test(s));
+  box.replaceChildren();
+  if(!items.length){append(box,'p','没有识别到待办，请每行写一件事。');return}
+  const root=append(box,'section');root.className='capture';
+  append(root,'small',(parts?'AI 建议':'按行整理')+' · '+(items.length>6?'仅显示前 6 项，请分批粘贴。':'')+'日期按今天推算，请核对。'+(offline?'时间用于本地日程。':'计划默认今天，截止日期可调整。'));
+  const seen=new Set(existing.map(t=>t.trim().toLowerCase()));
+  const rows=items.slice(0,6).map(raw=>{
+    const card=append(root,'article'),head=append(card,'header'),check=append(head,'input'),title=append(head,'input');
+    check.type='checkbox';check.setAttribute('aria-label','加入此项');title.setAttribute('aria-label','任务名称');title.maxLength=240;
+    const clean=raw.replace(urlRx,'').replace(/^\s*(?:[-•]|\d+[、)])\s*/,'').trim();
+    title.value=clean.slice(0,240);
+    const key=title.value.toLowerCase();check.checked=!seen.has(key)&&!!key;
+    if(!check.checked)append(card,'small','同名或空白，已取消勾选');seen.add(key);
+    const fields=append(card,'section');
+    function field(label,type,val){
+      const input=append(append(fields,'label',label),'input');input.type=type;input.value=val;return input;
+    }
+    const date=noticeDate(clean,day),clock=clean.match(/(?:^|[^\d])([01]?\d|2[0-3])[:：]([0-5]\d)(?!\d)/);
+    const hour=clock?Number(clock[1]):0;
+    const time=clock?String(hour+(/下午|晚上/.test(clean)&&hour<12?12:0)).padStart(2,'0')+':'+clock[2]:'';
+    const plan=field('计划','date',offline?date||day:day);
+    const due=offline?null:field('截止','date',date);
+    const when=field(offline?'时间':'截止时间','time',time);
+    if(date&&date<day)append(card,'small','日期已过去，请检查年份和日期。');
+    const note=append(card,'input');note.placeholder='注意事项（选填）';note.maxLength=1800;note.setAttribute('aria-label','注意事项');
+    const original=lines.find(l=>l.includes(clean));
+    note.value=(original||'').replace(urlRx,'').trim()===clean?'':(original||clean).replace(urlRx,'').trim().slice(0,1800);
+    const select=append(card,'select');select.setAttribute('aria-label','关联原文网址');select.add(new Option('不关联网址',''));select.hidden=!links.length;
+    for(const link of links)select.add(new Option(link,link));
+    const related=links.filter(l=>raw.includes(l)||original?.includes(l));
+    if(related.length===1)select.value=related[0];
+    return ()=>check.checked?{title:title.value.trim(),plannedDate:plan.value,dueDate:due?.value||null,dueTime:when.value||null,note:note.value.trim(),url:select.value}:null;
+  });
+  const status=append(root,'p');status.setAttribute('role','status');
+  const save=append(root,'button','加入所选任务');save.type='button';save.className='primary-button';
+  save.onclick=async()=>{
+    const data=rows.map(read=>read()).filter(Boolean);
+    if(!data.length){status.textContent='请至少选择一项。';return}
+    if(data.some(t=>!t.title||!t.plannedDate||(!offline&&t.dueTime&&!t.dueDate)||t.url.length+t.note.length>1999)){
+      status.textContent='请核对名称、计划日期和链接长度。填写截止时间时也要选截止日期。';return;
+    }
+    if(data.some(t=>t.dueDate&&t.plannedDate>t.dueDate)&&!confirm('有计划晚于截止日，仍要加入吗？'))return;
+    save.disabled=true;root.inert=true;
+    try{await commit(data);box.textContent='已加入 '+data.length+' 项任务。'}
+    catch(err){status.textContent=err.message||'保存失败，请核对任务列表。';save.disabled=false;root.inert=false;}
+  };
+}
+// End shared inbox.
 import { analyzeReview } from './review.js';
 import { matchSlots } from './planning.js';
 
@@ -185,7 +247,17 @@ export function installCoach({state,api,savePlan,newId,draftTask}) {
   paste.oninput=()=>results.replaceChildren();
   function clearInbox(){paste.value='';results.replaceChildren();inbox.open=false;}
   document.addEventListener('coach-reset',clearInbox);
-  results.before(button('预览待办请求',async()=>{
+  function previewNotice(target,note,parts){
+    const batch=newId(),ids=Array.from({length:6},()=>newId());
+    const owner=state.accountVersion;
+    noticePreview(target,note,parts,state.day,state.tasks.filter(t=>!t.archived&&!t.completed).map(t=>t.title),async data=>{
+      if(owner!==state.accountVersion||paste.value.trim()!==note)throw Error('内容已变化，请重新预览。');
+      const entries=data.map(({note,url,...task},i)=>({...task,id:ids[i],type:'create',notes:[note,url].filter(Boolean).join('\n')}));
+      await savePlan('apply',{id:batch,entries});
+      if(owner===state.accountVersion&&paste.value.trim()===note)paste.value='';
+    });
+  }
+  results.before(button('按行预览',()=>previewNotice(results,paste.value.trim())),button('预览待办请求',async()=>{
     const note=paste.value.trim(),box=document.createElement('div');
     results.replaceChildren(box);
     if(!note)return box.append(line('请先粘贴文字。'));
@@ -193,13 +265,14 @@ export function installCoach({state,api,savePlan,newId,draftTask}) {
       const list=document.createElement('div');
       box.append(list);
       if(parts[0]===empty)return list.append(line(empty));
-      list.append(line('逐项点开核对日期和时间，保存后才会加入任务。'));
+      previewNotice(list,note,parts);
+      const more=document.createElement('details');more.innerHTML='<summary>逐条详细编辑</summary>';box.append(more);
       for(const title of new Set(parts)){
         const row=button(title+'  ↗',()=>{
           if(state.tasks.some(t=>!t.archived&&!t.completed&&t.title===title)&&!confirm('已有同名待办，仍要新建吗？'))return;
           draftTask(title);
         });
-        list.append(row);
+        more.append(row);
       }
     });
   }),button('清空',clearInbox));

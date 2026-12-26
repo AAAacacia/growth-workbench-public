@@ -348,7 +348,7 @@ public class MainActivity extends Activity {
         dialog.show();reader.loadUrl("file:///android_asset/guide.html");
     }
     private void menu(){
-        new AlertDialog.Builder(this).setTitle("成长工作台  2.3.0").setItems(new String[]{"刷新当前页面","备份本地数据","使用手册","系统日历提醒","基础指引","检查更新","前往 GitHub 下载","配置云端地址","进阶指引"},(d,i)->{
+        new AlertDialog.Builder(this).setTitle("成长工作台  2.4.0").setItems(new String[]{"刷新当前页面","备份本地数据","使用手册","系统日历提醒","基础指引","检查更新","前往 GitHub 下载","配置云端地址","进阶指引"},(d,i)->{
             if(i==5)checkUpdate();
             if(i==6)downloads();
             if(i==7)configure();

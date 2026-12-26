@@ -13,6 +13,8 @@ $page=$page.Replace('随身版 · 数据仅存在当前浏览器，转发文件�
 $page=$page.Replace('else tasks.unshift(t)','else {t.id=crypto.randomUUID();tasks.unshift(t)}').Replace('crypto.randomUUID()',"(Date.now()+'-'+Math.random())")
 $stageCode=(Get-Content "$PSScriptRoot\..\public\goals.js" -Raw).Split('// End shared stages.')[0].Replace('export function stagePlan','function stagePlan')
 $page=$page.Replace('/* stage-planner */',$stageCode)
+$inboxCode=((Get-Content "$PSScriptRoot\..\public\coach.js" -Raw) -split '// End shared inbox.')[0]
+$page=$page.Replace('/* inbox-code */',$inboxCode)
 Set-Content "$assets\index.html" $page -Encoding utf8NoBOM
 $web=Join-Path $PSScriptRoot '..\public'
 $manual=Get-Content "$web\guide.html" -Raw
@@ -44,7 +46,7 @@ try{
  if(!(Test-Path $store)){
   Invoke-AndroidTool "$bin\keytool.exe" -genkeypair -alias workbench -keyalg RSA -keysize 3072 -validity 10000 -dname 'CN=Growth Workbench' -storetype PKCS12 -keystore $store '-storepass:env' GROWTH_SIGN
  }
- $apk=Join-Path $work 'GrowthWorkbench-2.3.0-android.apk'
+ $apk=Join-Path $work 'GrowthWorkbench-2.4.0-android.apk'
  Invoke-AndroidTool "$bin\java.exe" -jar "$tools\lib\apksigner.jar" sign --ks $store --ks-pass env:GROWTH_SIGN --out $apk "$work\aligned.apk"
  Invoke-AndroidTool "$bin\java.exe" -jar "$tools\lib\apksigner.jar" verify --verbose --print-certs $apk
  Invoke-AndroidTool "$tools\aapt2.exe" dump badging $apk|Select-Object -First 5
