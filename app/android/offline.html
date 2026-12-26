@@ -84,7 +84,32 @@ input:checked+span{color:#5b647b}
 #roadmap .commit{background:#154f52;color:white;margin-top:12px}
 .replan{box-sizing:border-box;width:min(94vw,520px);max-height:86vh;max-height:86dvh;margin:auto;border:0;padding:0;border-radius:20px;background:#fff;color:#20243b;box-shadow:0 18px 65px #11152a40}.replan::backdrop{background:#11152a77}.replan form{display:grid;gap:12px;margin:0;padding:20px;background:inherit;color:inherit}.replan strong,.replan span{overflow-wrap:anywhere;min-width:0}.replan strong{font-size:1.15rem}.replan small{display:block;opacity:.78;font-size:.85rem;line-height:1.55}.replan label{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #8788b22c;font-size:.94rem}.replan input[type=date]{box-sizing:border-box;flex:0 0 45%;width:45%;min-width:0;margin:0;padding:7px;border:1px solid #8888b578;border-radius:9px;background:transparent;color:inherit;min-height:42px;font-size:14px}.replan footer{display:flex;gap:10px;position:sticky;bottom:0;background:inherit;padding:6px 0}.replan button{flex:1;border:0;border-radius:12px;min-height:44px;background:#eeebff;color:#4e3b9b}.replan button[type=submit]{background:#5544b0;color:white}.replan button:disabled{opacity:.5}.replan p{margin:0;font-size:.86rem}.dark .replan,html.dark .replan{background:#202339;color:#f7f6ff;color-scheme:dark}
 .capture{display:grid;gap:10px;min-width:0;padding:10px 0;grid-template-columns:minmax(0,1fr)}.capture article{border-radius:14px;padding:12px;background:#fff;color:#272344;border:1px solid #dedaf1;display:grid;gap:9px;grid-template-columns:minmax(0,1fr)}.capture article header{display:flex;position:static;align-items:center;gap:10px;background:none;padding:0}.capture article section{display:flex;gap:6px;flex-wrap:wrap}.capture label{flex:1 1 95px;min-width:0;font-size:13px;color:inherit}.capture article input,.capture article select{box-sizing:border-box;min-width:0;width:100%;min-height:39px;font:inherit;font-size:14px;border-radius:9px;padding:6px;margin:0;border:1px solid #aaa7c7;background:transparent;color:inherit}.capture article input[type=checkbox]{flex:0 0 20px;width:20px;accent-color:#5542ae}.capture small{line-height:1.6}.capture p:empty{display:none}.dark .capture article{background:#222338;color:#f7f6ff}.capture select option{background:white;color:#212136}
-#local-capture{margin:10px 0;padding:12px;border-radius:14px;background:#efecff;color:#352d69}#local-capture summary{font-weight:600;padding:5px}#local-capture textarea{width:100%;box-sizing:border-box}</style>
+#local-capture{margin:10px 0;padding:12px;border-radius:14px;background:#efecff;color:#352d69}#local-capture summary{font-weight:600;padding:5px}#local-capture textarea{width:100%;box-sizing:border-box}/* 日光与阶段轨迹 */
+:root[data-light]{--primary:#086b61;--accent:#087668;--sea:#102e4b;--edge:#09756b;--glow:#7ce3c64d}
+:root[data-light=dawn]{--sea:#193753;--edge:#276d71;--glow:#ffbc5494}
+:root[data-light=night]{--sea:#081b34;--edge:#164562;--glow:#4bd9bb45}
+:root[data-light] :is(#day-report,body>header){
+background:radial-gradient(ellipse at 78% 120%,var(--glow),transparent 46%),linear-gradient(115deg,var(--sea) 20%,var(--edge))!important;background-size:145% 135%!important;color:white}
+@keyframes daylightDrift{to{background-position:90% 60%}}
+@media(prefers-reduced-motion:no-preference){#day-report,body>header{animation:daylightDrift 21s ease-in-out infinite alternate}}
+:root[data-light] :is(button.primary-button,button.commit,#filters button[aria-pressed=true],.day-choice[aria-pressed=true],.replan button[type=submit]){background:#086859;color:white;border-color:#086859;box-shadow:0 4px 10px #075a5017}
+:root[data-light] :is(#local-capture,#ai-inbox,.mobile-tools-toggle){background:#e2f3ef;color:#12534e;border-color:#c1e2da}
+:root[data-light] :is(.cloud-shortcut,#local-week){color:#0c5752;background:#e4f4ef;border:1px solid #b6dfd4}
+.stage-track{display:grid;grid-template-columns:repeat(auto-fit,minmax(10px,1fr));gap:5px;margin:12px 0 7px}
+.stage-track i{height:8px;border-radius:10px;background:#d9e5ec}
+.stage-track .passed{background:#098171}
+.stage-track .next{background:#eba33e;box-shadow:0 0 0 2px #eba33e24}
+.goals-row-details:has(.stage-track) progress,#roadCards article:has(.stage-track) progress{position:absolute;width:1px;height:1px;opacity:0}
+.week-draft form>strong{color:#143955;font-size:1.3rem}
+.week-draft section>div{padding:9px 12px;border-radius:12px;margin:4px 0;background:#f3f7fa;color:#193858}
+.week-draft section>div:has(label){background:#e6f4ef;color:#09564d}
+.week-draft b{font-size:.86rem;font-variant-numeric:tabular-nums}
+.week-draft select{padding:8px;border-radius:10px;border:1px solid #9bbab9;background:white;color:#133c45;font:inherit;width:auto}
+.week-draft section label{justify-content:flex-start;overflow-wrap:anywhere}
+.week-draft input[type=checkbox]{flex:0 0 20px;width:20px;height:20px;accent-color:#086859}
+#local-week{min-height:40px;margin:4px 0 8px;width:100%}
+
+</style>
 <nav><button class="active">计划</button><button>日程</button><button>复盘</button><button>工具中心</button><button>长期目标</button></nav>
 <section id="roadmap" hidden>
  <details id="roadEditor"><summary>＋ 新建长期目标</summary>
@@ -252,7 +277,29 @@ edit=t=>{if(page===1)expandForm(true);dest.setCustomValidity('');originalEdit(t)
 filters.id='filters';undo.id='undo';undo.hidden=true
 $('items').before(filters,empty);$('items').after(undo)
 const tabs=[...nav.children]
-let page=0,status=0,expiry
+let page=0,status=1,expiry
+const weekly=add(document.body,'button','智能周计划')
+weekly.id='local-week';weekly.hidden=true
+weekly.onclick=()=>{
+ if(editing)return alert('请先保存编辑中的任务。')
+ const snapshot=JSON.stringify(tasks)
+ weekDraft(today(),tasks.filter(t=>!t.done).map(t=>({id:t.id,title:t.task,day:t.day,goal:t.goal,limit:t.deadline,fixed:!!t.hour})),selected=>{
+   if(blocked||snapshot!==JSON.stringify(tasks))throw Error('任务已变化，请重新打开。')
+   const moves=new Map(selected.map(m=>[m.t.id,m.day]))
+   const updated=tasks.map(t=>moves.has(t.id)?{...t,day:moves.get(t.id)}:t)
+   if(!put(key,updated))throw Error('无法保存，请检查存储空间。')
+   tasks.splice(0,tasks.length,...updated);day.value=today();render();filter()
+ })
+}
+$('items').addEventListener('change',event=>{
+ if(page||status!==1||!event.target.checked||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ const row=event.target.closest('article')
+ if(!row||event.target!==row.querySelector('input[type=checkbox]'))return
+ const rect=row.getBoundingClientRect(),ghost=row.cloneNode(true)
+ ghost.inert=true;Object.assign(ghost.style,{position:'fixed',pointerEvents:'none',top:rect.top+'px',left:rect.left+'px',width:rect.width+'px',margin:0,zIndex:10,transformOrigin:'top'})
+ document.body.append(ghost)
+ ghost.animate([{opacity:1},{opacity:0,transform:'translateY(-8px) scaleY(.45)'}],{duration:220,easing:'ease-out'}).onfinish=()=>ghost.remove()
+},true)
 const day=document.createElement('input')
 day.type='date';day.value=today();day.setAttribute('aria-label','日程日期')
 function offset(value,n){
@@ -354,6 +401,7 @@ function drawGoals(){
    add(card,'strong',goal)
    add(card,'small','已完成 '+done+' / '+rows.length+(deadline?' · 截止 '+deadline:''))
    const meter=add(card,'progress');meter.max=rows.length;meter.value=done
+   stageTrack(card,rows.map(t=>({done:t.done,title:t.task,date:t.day})))
    const next=rows.find(t=>!t.done)
    add(card,'p',next?'下一步 · '+(next.day||'待定')+' '+next.task:'已全部完成')
    if(next)add(card,'button','重排').onclick=()=>{
@@ -408,9 +456,10 @@ tabs.forEach((b,i)=>b.onclick=()=>{
  $('library').hidden=i!==3
  $('roadmap').hidden=i!==4
  document.title='成长工作台 · '+b.textContent
+ weekly.hidden=i!==1
  bar.hidden=i!==1
  if(i===1){
-   nav.after(filters,bar,form,extras)
+   nav.after(filters,weekly,bar,form,extras)
    expandForm(false)
  }else{
    $('items').before(form,extras,filters)

@@ -46,7 +46,7 @@ try{
  if(!(Test-Path $store)){
   Invoke-AndroidTool "$bin\keytool.exe" -genkeypair -alias workbench -keyalg RSA -keysize 3072 -validity 10000 -dname 'CN=Growth Workbench' -storetype PKCS12 -keystore $store '-storepass:env' GROWTH_SIGN
  }
- $apk=Join-Path $work 'GrowthWorkbench-2.4.0-android.apk'
+ $apk=Join-Path $work 'GrowthWorkbench-2.5.0-android.apk'
  Invoke-AndroidTool "$bin\java.exe" -jar "$tools\lib\apksigner.jar" sign --ks $store --ks-pass env:GROWTH_SIGN --out $apk "$work\aligned.apk"
  Invoke-AndroidTool "$bin\java.exe" -jar "$tools\lib\apksigner.jar" verify --verbose --print-certs $apk
  Invoke-AndroidTool "$tools\aapt2.exe" dump badging $apk|Select-Object -First 5

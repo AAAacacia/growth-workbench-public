@@ -6,7 +6,7 @@ import { installLists } from './lists.js';
 import { installHabits } from './habits.js';
 import { installJournal } from './journal.js';
 import { installBulkTasks } from './bulk-tasks.js';
-import { installGoals } from './goals.js';
+import { installGoals, weekDraft } from './goals.js';
 import { installTimeBudget } from './time-budget.js';
 import { installTemplates } from './templates.js';
 import { installStudyReview } from './study-review.js';
@@ -1707,6 +1707,21 @@ for(const [view,id,label] of [["tasks","cloud-tools","工具中心"],["review","
     target.open=true;target.scrollIntoView({block:"start"});target.querySelector("summary").focus({preventScroll:true});
   };
 }
+const smartWeek=element('button','secondary-button cloud-shortcut','智能周计划');
+smartWeek.id='smart-week';smartWeek.type='button';
+byId('week-title').after(smartWeek);
+smartWeek.onclick=()=>{
+  const version=state.accountVersion;
+  if(!state.user)return;
+  weekDraft(state.day,state.tasks.filter(t=>!t.completed&&!t.archived).map(t=>({
+    id:t.id,title:t.title,day:t.plannedDate,goal:t.goalId,limit:t.dueDate,version:t.updatedAt,
+    fixed:t.slot||t.repeat&&t.repeat!=='none',minutes:t.estimateMinutes
+  })),async selected=>{
+    if(version!==state.accountVersion)throw Error('登录已变化，请重新打开。');
+    await savePlan('apply',{id:createTaskId(),entries:selected.map(({t,day})=>({id:t.id,type:'reschedule',plannedDate:day,expectedUpdatedAt:t.version}))});
+  },async date=>(await featureApi('/api/budgets/'+date)).minutes)
+};
+document.addEventListener('coach-reset',()=>document.querySelector('.week-draft')?.close());
 const themeButton=byId("theme-switch");
 function theme(dark){
   document.documentElement.classList.toggle("dark",dark);

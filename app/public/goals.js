@@ -77,7 +77,78 @@ function replanGoal(title,today,deadline,items,save){
   };
   document.body.append(dialog);dialog.showModal();return dialog;
 }
+function tide(){
+  const h=new Date().getHours();
+  document.documentElement.dataset.light=h<6||h>=19?'night':h<10?'dawn':'day';
+}
+tide();setInterval(tide,60000);
+function stageTrack(parent,items){
+  const track=document.createElement('div');track.className='stage-track';
+  track.setAttribute('aria-hidden','true');
+  let next=true;
+  for(const t of items.slice().sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999'))){
+    const mark=document.createElement('i');
+    mark.className=t.done?'passed':next?'next':'';
+    if(!t.done)next=false;
+    mark.title=t.title;track.append(mark);
+  }
+  parent.append(track);
+}
+function weekDraft(today,tasks,save,budget){
+  const dlg=document.createElement('dialog');dlg.className='replan week-draft';
+  dlg.setAttribute('aria-label','智能周计划');
+  dlg.innerHTML='<form><strong>未来 7 天</strong><label>每天可用时间<select><option value="30">30 分钟</option><option value="60" selected>1 小时</option><option value="120">2 小时</option><option value="180">3 小时</option></select></label><small>只安排待定或逾期的任务。未估时按 30 分钟计算。改时间会重算建议。</small><section></section><p role="status"></p><footer><button type="button">取消</button><button type="submit">确认安排</button></footer></form>';
+  const form=dlg.querySelector('form'),select=form.querySelector('select'),list=form.querySelector('section'),msg=form.querySelector('p'),[cancel,submit]=form.querySelectorAll('button');
+  const dates=Array.from({length:7},(_,i)=>new Date(Date.parse(today)+86400000*i).toISOString().slice(0,10));
+  const candidates=tasks.filter(t=>!t.fixed&&(!t.day||t.day<today)).sort((a,b)=>(a.limit||'9999').localeCompare(b.limit||'9999')||Number(!!b.goal)-Number(!!a.goal));
+  const minutes=t=>t.minutes||30;
+  let limits=[],moves=[];
+  function preview(){
+    list.replaceChildren();moves=[];
+    const days=dates.map((day,i)=>({day,cap:limits[i]??Number(select.value),used:tasks.filter(t=>t.day===day).reduce((n,t)=>n+minutes(t),0),rows:[]}));
+    for(const t of candidates){
+      if(moves.length===16)break;
+      const slot=days.filter(d=>d.used+minutes(t)<=d.cap&&(!t.limit||d.day<=t.limit)).sort((a,b)=>a.used/a.cap-b.used/b.cap)[0];
+      if(!slot)continue;
+      slot.used+=minutes(t);slot.rows.push(t);moves.push({t,day:slot.day});
+    }
+    function count(){
+      const n=moves.filter(m=>m.check.checked).length;
+      submit.disabled=!n;submit.textContent=n?'安排 '+n+' 项':'暂无可排';
+      msg.textContent=!candidates.length?'没有待定或逾期的可排任务。已安排的日期保持不变。':candidates.length>moves.length?'有 '+(candidates.length-moves.length)+' 项因截止日、容量或单批 16 项上限未排入。':'取消勾选即可保留原安排。';
+    }
+    for(const d of days){
+      const group=document.createElement('div'),head=document.createElement('b');
+      group.append(head);list.append(group);
+      const redraw=()=>{head.textContent=(d.day===today?'今天':d.day.slice(5).replace('-','/'))+'　'+(d.used-moves.filter(m=>m.day===d.day&&!m.check.checked).reduce((n,m)=>n+minutes(m.t),0))+' / '+d.cap+' 分钟';};
+      for(const m of moves.filter(m=>m.day===d.day)){
+        const label=document.createElement('label'),check=document.createElement('input');
+        check.type='checkbox';check.checked=true;m.check=check;check.onchange=()=>{redraw();count()};
+        label.append(check,document.createTextNode(m.t.title+' · '+minutes(m.t)+' 分钟'));group.append(label);
+      }
+      redraw();
+    }
+    count();
+  }
+  cancel.onclick=()=>dlg.close();dlg.oncancel=e=>{if(cancel.disabled)e.preventDefault()};dlg.onclose=()=>dlg.remove();
+  select.onchange=preview;
+  form.onsubmit=async e=>{
+    e.preventDefault();if(submit.disabled)return;
+    submit.disabled=cancel.disabled=select.disabled=true;list.inert=true;
+    try{await save(moves.filter(m=>m.check.checked));dlg.close()}
+    catch(err){msg.textContent=err.message||'请刷新后再试';cancel.disabled=false;}
+  };
+  document.body.append(dlg);dlg.showModal();
+  if(!budget)return preview();
+  submit.disabled=select.disabled=true;msg.textContent='正在读取时间预算…';
+  Promise.all(dates.map(budget)).then(values=>{
+    if(!dlg.open)return;
+    limits=values;select.disabled=false;
+    form.querySelector('small').textContent+=' 已设预算的日期优先使用原预算。';preview()
+  }).catch(()=>{msg.textContent='时间预算未能读取，请刷新后重试。'});
+}
 // End shared stages.
+export {weekDraft};
 const shortDate = new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric", timeZone: "UTC" });
 const fullDate = new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 const goalsPath = "/api/goals";
@@ -202,6 +273,7 @@ export function installGoals({ api, newId, save, viewTasks }) {
       progress.value = count.completed;
       progress.setAttribute("aria-label", `${goal.title} · ${label}`);
       details.append(node("p", "goals-muted goals-progress-label", label), progress);
+      stageTrack(details,context.tasks.filter(t=>t.goalId===goal.id&&(!t.archived||t.completed)).map(t=>({done:t.completed,title:t.title,date:t.plannedDate})));
     } else {
       details.append(node("p", "goals-muted", "暂无计入进度的任务"));
     }

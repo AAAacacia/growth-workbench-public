@@ -113,8 +113,8 @@ public class MainActivity extends Activity {
         TextView v=label(text,14,0xffe0e4f7,false);
         v.setPadding(dp(4),dp(9),0,dp(24));return v;
     }
-    private final String[][] sections={{"计划","日程","复盘","工具中心","长期目标"},{"今天","任务","日历","复盘","工具中心","长期目标"}};
-    private final String[] routes={"today","tasks","week","review","tasks","review"};
+    private final String[][] sections={{"计划","日程","复盘","工具中心","长期目标","智能周计划"},{"今天","任务","日历","复盘","工具中心","长期目标","智能周计划"}};
+    private final String[] routes={"today","tasks","week","review","tasks","review","week"};
     private void refreshTitle(){
         pages[0].evaluateJavascript("Array.from(document.querySelectorAll('nav button')).findIndex(b=>b.classList.contains('active'))",v->{
             if(mode==0&&v!=null&&v.matches("[01234]"))modeTitle.setText("本地  /  "+sections[0][Integer.parseInt(v)]);
@@ -122,8 +122,12 @@ public class MainActivity extends Activity {
     }
     private void navigate(int index){
         WebView web=pages[mode];
+        if(mode==0&&index==5){
+            web.evaluateJavascript("document.querySelector('nav button:nth-child(2)').click();document.getElementById('local-week').click()",null);
+            refreshTitle();return;
+        }
         String selector=mode==0?"nav button:nth-child("+(index+1)+")":"#workspace:not([hidden]) [data-view="+routes[index]+"]";
-        web.evaluateJavascript("(()=>{const b=document.querySelector('"+selector+"');if(!b)return false;b.click();window.scrollTo(0,0);"+(mode==1&&index>=4?"const tool=document.getElementById('"+(index==4?"cloud-tools":"cloud-goals")+"');if(!tool)return false;tool.click();":"")+"return true})()",v->{
+        web.evaluateJavascript("(()=>{const b=document.querySelector('"+selector+"');if(!b)return false;b.click();window.scrollTo(0,0);"+(mode==1&&index>=4?"const tool=document.getElementById('"+(index==4?"cloud-tools":index==5?"cloud-goals":"smart-week")+"');if(!tool)return false;tool.click();":"")+"return true})()",v->{
             if(!"true".equals(v))toast(mode==0?"页面正在加载":"请先返回工作台并登录云端");
             else if(mode==0)refreshTitle();
         });
@@ -348,7 +352,7 @@ public class MainActivity extends Activity {
         dialog.show();reader.loadUrl("file:///android_asset/guide.html");
     }
     private void menu(){
-        new AlertDialog.Builder(this).setTitle("成长工作台  2.4.0").setItems(new String[]{"刷新当前页面","备份本地数据","使用手册","系统日历提醒","基础指引","检查更新","前往 GitHub 下载","配置云端地址","进阶指引"},(d,i)->{
+        new AlertDialog.Builder(this).setTitle("成长工作台  2.5.0").setItems(new String[]{"刷新当前页面","备份本地数据","使用手册","系统日历提醒","基础指引","检查更新","前往 GitHub 下载","配置云端地址","进阶指引"},(d,i)->{
             if(i==5)checkUpdate();
             if(i==6)downloads();
             if(i==7)configure();
