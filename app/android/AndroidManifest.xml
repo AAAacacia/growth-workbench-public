@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.aaaacacia.growthworkbench" android:versionCode="18" android:versionName="2.7.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.aaaacacia.growthworkbench" android:versionCode="19" android:versionName="2.8.0">
  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
  <uses-permission android:name="android.permission.READ_CALENDAR"/>
  <uses-permission android:name="android.permission.WRITE_CALENDAR"/>
@@ -7,6 +7,10 @@
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.INTERNET"/>
  <application android:label="成长工作台" android:allowBackup="false" android:icon="@drawable/icon" android:networkSecurityConfig="@xml/network" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+  <receiver android:name=".TodayWidget" android:label="今日待办" android:exported="false">
+   <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+   <meta-data android:name="android.appwidget.provider" android:resource="@xml/today_widget"/>
+  </receiver>
   <receiver android:name=".Reminder" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter></receiver>
   <activity android:name=".MainActivity" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden" android:exported="true">
    <intent-filter>

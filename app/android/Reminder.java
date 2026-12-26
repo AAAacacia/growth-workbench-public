@@ -48,6 +48,14 @@ public class Reminder extends BroadcastReceiver {
             }
             return;
         }
+        if(id.startsWith("later:")){
+            String text=intent.getStringExtra("title");
+            if(text==null)return;
+            long ms=System.currentTimeMillis()+600000;
+            String next="alarm:"+ms+":"+UUID.randomUUID();
+            store(c).edit().putString(next,text).apply();schedule(c,next,ms);
+            c.getSystemService(NotificationManager.class).cancel(id.substring(6),72);return;
+        }
         String title=store(c).getString(id,null);
         if(title==null)return;
         NotificationManager nm=c.getSystemService(NotificationManager.class);
@@ -57,6 +65,7 @@ public class Reminder extends BroadcastReceiver {
             .setColor(0xff00796b).setSubText("定时提醒").setContentTitle(title)
             .setContentText(when(time(id))+"   ·   计划时间已到").setCategory(Notification.CATEGORY_REMINDER)
             .setContentIntent(PendingIntent.getActivity(c,0,open,PendingIntent.FLAG_IMMUTABLE))
+            .addAction(0,"10 分钟后提醒",PendingIntent.getBroadcast(c,0,new Intent(c,Reminder.class).setAction("later:"+id).putExtra("title",title),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_ONE_SHOT))
             .setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true).build();
         nm.notify(id,72,n);
         store(c).edit().remove(id).apply();

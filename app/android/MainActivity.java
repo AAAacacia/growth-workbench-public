@@ -63,6 +63,16 @@ public class MainActivity extends Activity {
         CLOUD=getPreferences(0).getString("server",CLOUD);
         if(!CLOUD.isEmpty())getPreferences(0).edit().putString("server",CLOUD).apply();
         welcome=landing();content.addView(welcome);
+        if(state==null)openToday(getIntent());
+    }
+    @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);openToday(intent);}
+    private void openToday(Intent intent){
+        String action=intent.getAction();
+        int target="workbench.today.0".equals(action)?0:"workbench.today.1".equals(action)?1:-1;
+        if(target<0)return;
+        boolean loaded=pages[target]!=null;
+        choose(target);
+        if(loaded&&mode==target)navigate(0);
     }
     private TextView label(String title,int size,int color,boolean bold){
         TextView v=new TextView(this);
@@ -176,6 +186,7 @@ public class MainActivity extends Activity {
         box.addView(new View(this),1,dp(30));
         box.addView(action(mode==0?"切换到云端":"切换到本地",0xffd6f3eb,0xff10594c,()->{d.dismiss();choose(1-mode);}));
         box.addView(action("使用手册",0xfff6f7fc,0xff354083,()->{d.dismiss();manual();}));
+        box.addView(action("任务互传",0xfff6f7fc,0xff125c51,()->{d.dismiss();exchangeTasks();}));
         box.addView(action("更多   ·   备份与设置",0xfff6f7fc,0xff354083,()->{d.dismiss();menu();}));
         d.setContentView(scroll);d.show();
         win.setLayout(Math.min(dp(320),(int)(getResources().getDisplayMetrics().widthPixels*.83f)),-1);
@@ -375,8 +386,48 @@ public class MainActivity extends Activity {
         dialog.setContentView(column);dialog.setOnDismissListener(d->reader.destroy());
         dialog.show();reader.loadUrl("file:///android_asset/guide.html");
     }
+    private void exchangeTasks(){
+        if(mode!=1||pages[1]==null||!CLOUD.equals(pages[1].getUrl())){toast("切换到云端，登录后在菜单中打开任务互传");return;}
+        if(pages[0]==null||!LOCAL.equals(pages[0].getUrl())){toast("请先打开一次本地计划，再切回云端");return;}
+        new AlertDialog.Builder(this).setTitle("复制未完成任务").setItems(new String[]{"本地 → 云端","云端 → 本地"},(d,i)->previewCopy(i)).setNegativeButton("取消",null).show();
+    }
+    private void previewCopy(int source){
+        pages[0].evaluateJavascript("window.localPending?.()",local->pages[1].evaluateJavascript("window.cloudPending?.()",cloud->{
+            try{
+                org.json.JSONObject account=new org.json.JSONObject(cloud);
+                org.json.JSONArray[] lists={new org.json.JSONArray(local),account.getJSONArray("items")};
+                java.util.HashSet<String> seen=new java.util.HashSet<>();
+                java.util.ArrayList<String> labels=new java.util.ArrayList<>();
+                java.util.ArrayList<org.json.JSONObject> choices=new java.util.ArrayList<>();
+                for(int side:new int[]{1-source,source}){
+                    for(int j=0;j<lists[side].length();j++){
+                        org.json.JSONObject task=lists[side].getJSONObject(j);
+                        String title=task.getString("title"),date=task.optString("date","");
+                        if(seen.add(date+"|"+title.trim())&&side==source){
+                            labels.add((date.isEmpty()?"待安排":date)+"  ·  "+title);
+                            choices.add(task);
+                        }
+                    }
+                }
+                if(choices.isEmpty()){toast("没有可复制的新待办，同名同日期已跳过");return;}
+                boolean[] selected=new boolean[choices.size()];
+                String user=account.getString("user");
+                new AlertDialog.Builder(this).setTitle((source==0?"复制到云端 ":"从云端复制 ")+user+"\n仅标题、计划日期、备注和链接 · 最多16项")
+                .setMultiChoiceItems(labels.toArray(new String[0]),selected,(d,i,v)->selected[i]=v)
+                .setNegativeButton("取消",null).setPositiveButton("确认复制",(d,i)->{
+                    org.json.JSONArray data=new org.json.JSONArray();
+                    for(int k=0;k<selected.length;k++)if(selected[k])data.put(choices.get(k));
+                    if(data.length()==0||data.length()>16){toast("请选择 1 至 16 项");return;}
+                    if(mode!=1||!CLOUD.equals(pages[1].getUrl())||!LOCAL.equals(pages[0].getUrl()))return;
+                    String json=org.json.JSONObject.quote(data.toString());
+                    if(source==0)pages[1].evaluateJavascript("window.copyToCloud("+org.json.JSONObject.quote(user)+",JSON.parse("+json+"))",null);
+                    else pages[0].evaluateJavascript("window.copyToLocal(JSON.parse("+json+"))",result->toast("true".equals(result)?"已复制到本地计划":"未复制，请检查任务或存储空间"));
+                }).show();
+            }catch(Exception e){toast("请先登录并等待两端任务加载完成");}
+        }));
+    }
     private void menu(){
-        new AlertDialog.Builder(this).setTitle("成长工作台  2.7.0").setItems(new String[]{"刷新当前页面","备份本地数据","使用手册","系统日历提醒","基础指引","检查更新","前往 GitHub 下载","配置云端地址","进阶指引"},(d,i)->{
+        new AlertDialog.Builder(this).setTitle("成长工作台  2.8.0").setItems(new String[]{"刷新当前页面","备份本地数据","使用手册","系统日历提醒","基础指引","检查更新","前往 GitHub 下载","配置云端地址","进阶指引"},(d,i)->{
             if(i==5)checkUpdate();
             if(i==6)downloads();
             if(i==7)configure();

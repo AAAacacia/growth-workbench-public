@@ -69,16 +69,21 @@ final class CalendarLink {
         if(ok)resume();
     }
     private void summary(WebView web,int mode){
-        if(!pref.getBoolean("summary",false))return;
+        boolean notify=pref.getBoolean("summary",false);
+        if(!notify&&TodayWidget.ids(app).length==0)return;
+        if(!(mode==0?MainActivity.LOCAL:MainActivity.CLOUD).equals(web.getUrl()))return;
         String js=mode==0?"typeof tasks==='undefined'?null:tasks.filter(t=>!t.done&&t.day===today()).map(t=>[t.hour,t.task])":"window.workbenchToday?window.workbenchToday():null";
         web.evaluateJavascript(js,raw->{
-            if(!active||mode!=app.mode||!pref.getBoolean("summary",false))return;
+            if(!active||mode!=app.mode)return;
             try{
-                if(raw==null||raw.equals("null")){if(!shown.isEmpty())clearNotice();return;}
+                if(raw==null||raw.equals("null")){if(!shown.isEmpty())clearNotice();
+                    int[] ids=TodayWidget.ids(app);if(ids.length>0)TodayWidget.paint(app,ids,"成长工作台","打开并登录后刷新",-1);return;}
                 JSONArray a=new JSONArray(raw);
-                String key=mode+raw+LocalDate.now();
+                String key=mode+raw+LocalDate.now()+java.util.Arrays.toString(TodayWidget.ids(app))+notify;
+                if(!key.equals(shown))TodayWidget.show(app,mode,Reminder.sorted(a));
+                if(!notify||!pref.getBoolean("summary",false)){shown=key;return;}
                 if(key.equals(shown))return;
-                if(a.length()==0){clearNotice();return;}
+                if(a.length()==0){clearNotice();shown=key;return;}
                 a=Reminder.sorted(a);
                 String channel="today";
                 manager().createNotificationChannel(new android.app.NotificationChannel(channel,"今日待办",android.app.NotificationManager.IMPORTANCE_LOW));
@@ -97,7 +102,7 @@ final class CalendarLink {
                   .setSmallIcon(app.getApplicationInfo().icon).setContentTitle((mode==0?"本地":"云端")+" · 今日待办 "+a.length()+" 项")
                   .setColor(0xff5446ad).setShowWhen(false).setSubText("今日计划").setContentText(first).setStyle(style.setSummaryText(a.length()>6?"另有 "+(a.length()-6)+" 项 · 点按查看":"点按打开工作台")).setOnlyAlertOnce(true).setOngoing(true).setTimeoutAfter(Math.max(1000,midnight-System.currentTimeMillis()))
                   .setVisibility(android.app.Notification.VISIBILITY_PRIVATE)
-                  .setContentIntent(android.app.PendingIntent.getActivity(app,0,open,android.app.PendingIntent.FLAG_IMMUTABLE)).build());
+                  .addAction(0,"查看今天",TodayWidget.open(app,mode)).setContentIntent(TodayWidget.open(app,mode)).build());
                 shown=key;
             }catch(Exception e){clearNotice();}
         });

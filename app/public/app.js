@@ -169,6 +169,7 @@ function showAuth(notice = "") {
   state.accountVersion++;
   state.user = null;
   delete window.workbenchCalendar;
+  delete window.cloudPending;
   delete window.workbenchToday;
   document.dispatchEvent(new Event('coach-reset'));
   state.tasks = [];
@@ -960,6 +961,7 @@ async function refreshTasks() {
       state.day = day;
       state.tasks = tasks;
       const account=state.user?.username;
+      window.cloudPending=()=>!account||state.user?.username!==account?null:{user:account,items:state.tasks.filter(t=>!t.completed&&!t.archived).map(t=>({title:t.title,date:t.plannedDate||'',notes:t.notes||''}))};
       window.workbenchToday=()=>!account||state.user?.username!==account?null:state.tasks
         .filter(t=>!t.completed&&!t.archived&&(t.plannedDate===state.day||t.dueDate===state.day))
         .map(t=>[t.plannedDate===state.day&&t.slot?.startTime||t.dueDate===state.day&&t.dueTime||"",t.title])
@@ -1060,6 +1062,20 @@ async function saveList(method, payload) {
   }
 }
 
+let transferring=false;
+window.copyToCloud=async(user,rows)=>{
+  if(transferring)return;
+  const current=window.cloudPending?.();
+  if(!current||current.user!==user)return alert('账号已变化，请重新预览。');
+  if(rows.some(t=>t.notes.length>2000||t.title.length>240))return alert('任务名称或备注过长，未复制。');
+  if(rows.some(t=>current.items.some(c=>c.title.trim()===t.title.trim()&&c.date===t.date)))return alert('存在重复任务，请重新预览。');
+  transferring=true;
+  try{
+    await savePlan('apply',{id:createTaskId(),entries:rows.map(t=>({id:createTaskId(),type:'create',title:t.title,plannedDate:t.date||null,notes:t.notes}))});
+    alert('已复制 '+rows.length+' 项到云端');
+  }catch{alert('未确认复制结果，请刷新检查后再试。')}
+  finally{transferring=false}
+};
 async function savePlan(action, payload) {
   const version = state.accountVersion;
   state.changes++;

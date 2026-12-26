@@ -28,7 +28,7 @@ Copy-Item "$PSScriptRoot\res" -Destination $work -Recurse
 Copy-Item "$PSScriptRoot\AndroidManifest.xml" -Destination $work
 Invoke-AndroidTool "$tools\aapt2.exe" compile --dir "$work\res" -o "$work\res.zip"
 Invoke-AndroidTool "$tools\aapt2.exe" link -I $jar --manifest "$work\AndroidManifest.xml" -A $assets -o "$work\base.apk" "$work\res.zip"
-Invoke-AndroidTool "$bin\javac.exe" -encoding UTF-8 --release 8 -classpath $jar -d $classes "$PSScriptRoot\MainActivity.java" "$PSScriptRoot\CalendarLink.java" "$PSScriptRoot\Reminder.java"
+Invoke-AndroidTool "$bin\javac.exe" -encoding UTF-8 --release 8 -classpath $jar -d $classes "$PSScriptRoot\MainActivity.java" "$PSScriptRoot\CalendarLink.java" "$PSScriptRoot\Reminder.java" "$PSScriptRoot\TodayWidget.java"
 Invoke-AndroidTool "$bin\jar.exe" cf "$work\app.jar" -C $classes .
 Invoke-AndroidTool "$bin\java.exe" -cp "$tools\lib\d8.jar" com.android.tools.r8.D8 --min-api 26 --lib $jar --output $work "$work\app.jar"
 Invoke-AndroidTool "$bin\jar.exe" uf "$work\base.apk" -C $work classes.dex
@@ -46,7 +46,7 @@ try{
  if(!(Test-Path $store)){
   Invoke-AndroidTool "$bin\keytool.exe" -genkeypair -alias workbench -keyalg RSA -keysize 3072 -validity 10000 -dname 'CN=Growth Workbench' -storetype PKCS12 -keystore $store '-storepass:env' GROWTH_SIGN
  }
- $apk=Join-Path $work 'GrowthWorkbench-2.7.0-android.apk'
+ $apk=Join-Path $work 'GrowthWorkbench-2.8.0-android.apk'
  Invoke-AndroidTool "$bin\java.exe" -jar "$tools\lib\apksigner.jar" sign --ks $store --ks-pass env:GROWTH_SIGN --out $apk "$work\aligned.apk"
  Invoke-AndroidTool "$bin\java.exe" -jar "$tools\lib\apksigner.jar" verify --verbose --print-certs $apk
  Invoke-AndroidTool "$tools\aapt2.exe" dump badging $apk|Select-Object -First 5
