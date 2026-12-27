@@ -288,7 +288,7 @@ export function installCoach({state,api,savePlan,newId,draftTask}) {
   extra.append(summary,practice);
   controls.after(extra);
   document.addEventListener('coach-reset',()=>{extra.open=false;});
-  for(const goal of ['分析学习','总结笔记','制定明日计划','帮我起步','只剩15分钟','考考我']){
+  for(const goal of ['近7天建议','分析学习','总结笔记','制定明日计划','帮我起步','只剩15分钟','考考我']){
     const quick=goal==='只剩15分钟',quiz=goal==='考考我',start=goal==='帮我起步';
     const special=quick||quiz||start;
     (special?practice:controls).append(button(({'分析学习':'分析完成情况','总结笔记':'提炼笔记','制定明日计划':'建议明日安排'})[goal]||goal,async()=>{
@@ -322,6 +322,29 @@ export function installCoach({state,api,savePlan,newId,draftTask}) {
         });
         box.append(draft);
         return;
+      }
+      if(goal==='近7天建议'){
+        const shift=n=>{const d=new Date(date+'T12:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
+        const week=n=>{
+          const rows=state.tasks.filter(t=>!t.archived&&t.plannedDate>=shift(n-6)&&t.plannedDate<=shift(n))
+          const done=rows.filter(t=>t.completed&&t.completedAt&&new Date(t.completedAt)<new Date(shift(n+1)+'T00:00'))
+          const timed=done.filter(t=>t.actualMinutes>0&&t.estimateMinutes>0)
+          return {count:rows.length,done:done.length,timed}
+        }
+        const a=week(0),b=week(-7)
+        if(!a.count)return box.append(line('所选日期往前 7 天没有计划。可切换日期，或用「提炼笔记」分析当天记录。'))
+        const sum=k=>a.timed.reduce((n,t)=>n+t[k],0)
+        const summary=shift(-6)+' 至 '+date+' · 计划 '+a.count+' 项，期末已完成 '+a.done+' 项。'+(b.count?'前 7 天计划 '+b.count+' 项，期末已完成 '+b.done+' 项。':'前 7 天无计划，不作比较。')+(a.timed.length?'本期有用时对照的 '+a.timed.length+' 项，合计预计 '+sum('estimateMinutes')+' 分钟，合计实际 '+sum('actualMinutes')+' 分钟，平均每项实际 '+Math.round(sum('actualMinutes')/a.timed.length)+' 分钟。':'暂无可对照的用时。')
+        box.append(line(summary),line('仅发送上述汇总，不附任务名或笔记。按当前计划日期统计。'))
+        const request={kind:'review',goal:'分析学习',facts:[0,0,0,0,null],note:summary+' 单项建议不得套用合计时间。请给出可验证的小调整，不推测任务类型或原因。'}
+        await offer(box,request,'根据这两周的记录，找出一个值得调整的学习习惯。',parts=>{
+          box.append(line(parts[0]),line('下次尝试 · '+parts[1]),button('填入下一步',()=>{
+            const field=el('journal-next-step')
+            if(note.disabled||date!==el('journal-date').value||field.value.trim())throw Error('请确认日期并保留或清空已有下一步。')
+            input(field,parts[1])
+          }))
+        })
+        return
       }
       const focus=await api('/api/focus/trends?start='+date+'&end='+date).catch(()=>null);
       if(!box.isConnected)return;
