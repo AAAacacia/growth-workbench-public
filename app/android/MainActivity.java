@@ -13,6 +13,7 @@ import java.io.*;
 public class MainActivity extends Activity {
     static final String LOCAL="https://appassets.androidplatform.net/index.html";
     static String CLOUD="";
+    static java.lang.ref.WeakReference<MainActivity> current=new java.lang.ref.WeakReference<>(null);
     final WebView[] pages=new WebView[2];
     CalendarLink calendar;
     private TextView modeTitle;
@@ -29,6 +30,7 @@ public class MainActivity extends Activity {
     }
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
+        current=new java.lang.ref.WeakReference<>(this);
         calendar=new CalendarLink(this);
         LinearLayout root=new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -452,7 +454,7 @@ public class MainActivity extends Activity {
         }));
     }
     private void menu(){
-        new AlertDialog.Builder(this).setTitle("成长工作台  3.0.0").setItems(new String[]{"刷新当前页面","备份、恢复与回收站","使用手册","系统日历提醒","基础指引","检查更新","前往 GitHub 下载","配置云端地址","进阶指引"},(d,i)->{
+        new AlertDialog.Builder(this).setTitle("成长工作台  3.2.1").setItems(new String[]{"刷新当前页面","备份、恢复与回收站","使用手册","系统日历提醒","基础指引","检查更新","前往 GitHub 下载","配置云端地址","进阶指引"},(d,i)->{
             if(i==5)checkUpdate();
             if(i==6)downloads();
             if(i==7)configure();

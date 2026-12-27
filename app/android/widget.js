@@ -1,0 +1,41 @@
+// Executed by the private desktop action window. No JavaScript bridge.
+async function widgetUpdate(input){
+ const {day,row,user,title,id}=input
+ const time=new Date()
+ const today=[time.getFullYear(),String(time.getMonth()+1).padStart(2,'0'),String(time.getDate()).padStart(2,'0')].join('-')
+ if(today!==day)throw Error('expired')
+ if(!user){
+  const live=typeof tasks!=='undefined'
+  if(live&&(blocked||editing))throw Error('editing')
+  const key='growth-portable-1'
+  const rows=JSON.parse(localStorage.getItem(key)||'[]')
+  if(!Array.isArray(rows)||live&&JSON.stringify(tasks)!==JSON.stringify(rows))throw Error('changed')
+  if(row){
+   const matches=rows.filter(t=>!t.done&&t.day===day&&t.task===row[1]&&t.id===row[2]&&(t.hour||'')===row[0])
+   if(matches.length!==1||!row[2])throw Error('changed')
+   matches[0].done=true
+   for(const s of matches[0].steps||[])s.done=true
+  }else rows.unshift({id,day,task:title,done:false,steps:[],hour:'',goal:'',group:'',memo:'',shortcut:''})
+  localStorage.setItem(key,JSON.stringify(rows))
+  if(live){
+   if(row){const t=tasks.find(x=>x.id===row[2]);t.done=true;for(const s of t.steps||[])s.done=true}
+   else tasks.unshift(rows[0])
+   render()
+  }
+  return rows.filter(t=>!t.done&&t.day===day).map(t=>[t.hour||'',t.task,t.id])
+ }
+ const api=async(path,method='GET',body)=>{
+  const response=await fetch('/api/tasks'+path,{method,cache:'no-store',redirect:'error',
+   headers:{'X-Workbench-Account':user,'Content-Type':'application/json'},body:JSON.stringify(body)})
+  if(!response.ok)throw Error('cloud')
+  return response.json()
+ }
+ const pending=async()=> (await api('')).tasks.filter(t=>!t.completed&&!t.archived&&(t.plannedDate===day||t.dueDate===day))
+  .map(t=>[t.plannedDate===day&&t.slot?.startTime||t.dueDate===day&&t.dueTime||'',t.title,t.id])
+ if(row){
+  const found=(await pending()).filter(t=>t[0]===row[0]&&t[1]===row[1]&&(!row[2]||row[2]===t[2]))
+  if(found.length!==1)throw Error('changed')
+  await api('/'+encodeURIComponent(found[0][2]),'PATCH',{completed:true,completionDate:day})
+ }else await api('','POST',{id,title,plannedDate:day})
+ return pending()
+}

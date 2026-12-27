@@ -72,15 +72,17 @@ final class CalendarLink {
         boolean notify=pref.getBoolean("summary",false);
         if(!notify&&TodayWidget.ids(app).length==0)return;
         if(!(mode==0?MainActivity.LOCAL:MainActivity.CLOUD).equals(web.getUrl()))return;
-        String js=mode==0?"typeof tasks==='undefined'?null:tasks.filter(t=>!t.done&&t.day===today()).map(t=>[t.hour,t.task])":"window.workbenchToday?window.workbenchToday():null";
+        String js=mode==0?"typeof tasks==='undefined'?null:tasks.filter(t=>!t.done&&t.day===today()).map(t=>[t.hour||'',t.task,t.id])":"window.workbenchToday&&window.cloudPending?.()?[window.cloudPending().user,window.workbenchToday()]:null";
         web.evaluateJavascript(js,raw->{
             if(!active||mode!=app.mode)return;
             try{
                 if(raw==null||raw.equals("null")){if(!shown.isEmpty())clearNotice();
                     int[] ids=TodayWidget.ids(app);if(ids.length>0)TodayWidget.paint(app,ids,"成长工作台","打开并登录后刷新",-1);return;}
-                JSONArray a=new JSONArray(raw);
+                JSONArray snapshot=new JSONArray(raw);
+                String account=mode==0?"":snapshot.getString(0);
+                JSONArray a=mode==0?snapshot:snapshot.getJSONArray(1);
                 String key=mode+raw+LocalDate.now()+java.util.Arrays.toString(TodayWidget.ids(app))+notify;
-                if(!key.equals(shown))TodayWidget.show(app,mode,Reminder.sorted(a));
+                if(!key.equals(shown))TodayWidget.show(app,mode,Reminder.sorted(a),account);
                 if(!notify||!pref.getBoolean("summary",false)){shown=key;return;}
                 if(key.equals(shown))return;
                 if(a.length()==0){clearNotice();shown=key;return;}
