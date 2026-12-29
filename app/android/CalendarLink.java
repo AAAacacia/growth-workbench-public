@@ -55,7 +55,7 @@ final class CalendarLink {
     void notice(String s){Toast.makeText(app,s,Toast.LENGTH_LONG).show();}
     private String shown="";
     private android.app.NotificationManager manager(){return app.getSystemService(android.app.NotificationManager.class);}
-    private void clearNotice(){shown="";manager().cancel(71);}
+    private void clearNotice(){shown="";pref.edit().remove("summaryVersion").apply();manager().cancel(71);}
     private void notification(){
         if(android.os.Build.VERSION.SDK_INT>=33 && app.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=PackageManager.PERMISSION_GRANTED){
             app.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},33);return;
@@ -86,25 +86,7 @@ final class CalendarLink {
                 if(!notify||!pref.getBoolean("summary",false)){shown=key;return;}
                 if(key.equals(shown))return;
                 if(a.length()==0){clearNotice();shown=key;return;}
-                a=Reminder.sorted(a);
-                String channel="today";
-                manager().createNotificationChannel(new android.app.NotificationChannel(channel,"今日待办",android.app.NotificationManager.IMPORTANCE_LOW));
-                android.app.Notification.InboxStyle style=new android.app.Notification.InboxStyle();
-                String first="";
-                for(int i=0;i<Math.min(6,a.length());i++){
-                    JSONArray row=a.getJSONArray(i);
-                    String t=row.optString(0,"");
-                    String line=(t.isEmpty()?"待定":t)+"   ·   "+row.getString(1);
-                    if(i==0)first=line;
-                    style.addLine(line);
-                }
-                Intent open=new Intent(app,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP);
-                long midnight=LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
-                manager().notify(71,new android.app.Notification.Builder(app,channel)
-                  .setSmallIcon(app.getApplicationInfo().icon).setContentTitle((mode==0?"本地":"云端")+" · 今日待办 "+a.length()+" 项")
-                  .setColor(0xff5446ad).setShowWhen(false).setSubText("今日计划").setContentText(first).setStyle(style.setSummaryText(a.length()>6?"另有 "+(a.length()-6)+" 项 · 点按查看":"点按打开工作台")).setOnlyAlertOnce(true).setOngoing(true).setTimeoutAfter(Math.max(1000,midnight-System.currentTimeMillis()))
-                  .setVisibility(android.app.Notification.VISIBILITY_PRIVATE)
-                  .addAction(0,"查看今天",TodayWidget.open(app,mode)).setContentIntent(TodayWidget.open(app,mode)).build());
+                Reminder.today(app,mode,Reminder.sorted(a),account);
                 shown=key;
             }catch(Exception e){clearNotice();}
         });
@@ -123,7 +105,7 @@ final class CalendarLink {
         int pad=(int)(20*app.getResources().getDisplayMetrics().density);
         body.setPadding(pad,pad/2,pad,0);
         android.widget.TextView intro=new android.widget.TextView(app);
-        intro.setText("定时通知 · 临时记一件事，指定日期与时间。独立于日历，不要重复设置。\n\n系统日历 · 把设了日期和时间的任务写进手机日程，到点由日历提醒。账号日历可能同步到其他设备。\n\n通知栏 · 全天静默显示今日待办，展开可看更多。");
+        intro.setText("定时通知 · 临时记一件事，指定日期与时间。独立于日历，不要重复设置。\n\n系统日历 · 把设了日期和时间的任务写进手机日程，到点由日历提醒。账号日历可能同步到其他设备。\n\n通知栏 · 展开即可完成当前项、换一件或添加。");
         intro.setLineSpacing(3,1.12f);body.addView(intro);
         AlertDialog dialog=new AlertDialog.Builder(app).setTitle("提醒 · "+(chosen==0?"本地":"云端")).setView(body).setNegativeButton("暂不更改",null).create();
         for(int j=0;j<4;j++){
@@ -220,6 +202,7 @@ final class CalendarLink {
         }
         JSONArray rows=data.getJSONArray(1);
         ArrayList<ContentProviderOperation> batch=new ArrayList<>();
+        Set<String> scheduled=new HashSet<>();
         int count=0;
         for(int i=0;i<rows.length();i++){
             JSONArray row=rows.getJSONArray(i);
@@ -229,6 +212,7 @@ final class CalendarLink {
             if(++count>120)throw new Exception();
             String id=tag+UUID.nameUUIDFromBytes(row.getString(0).getBytes("UTF-8"));
             String title=row.getString(1);
+            scheduled.add(Reminder.mark(start,title));
             ContentValues v=new ContentValues();
             v.put(Events.TITLE,title.substring(0,Math.min(title.length(),240)));
             v.put(Events.DESCRIPTION,id);
@@ -248,6 +232,7 @@ final class CalendarLink {
         }
         for(long id:old.values())batch.add(ContentProviderOperation.newDelete(ContentUris.withAppendedId(Events.CONTENT_URI,id)).build());
         if(!batch.isEmpty()&&pref.getLong("calendar"+mode,-1)==calendar)db.applyBatch("com.android.calendar",batch);
+        if(pref.getLong("calendar"+mode,-1)==calendar)pref.edit().putStringSet("linkedTimes"+mode,scheduled).apply();
         return count;
     }
 }

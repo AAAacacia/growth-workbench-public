@@ -21,10 +21,10 @@ public class TodayWidget extends AppWidgetProvider {
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP);
         return PendingIntent.getActivity(c,200+mode,intent,PendingIntent.FLAG_IMMUTABLE);
     }
-    private static PendingIntent action(Context c,int mode,String user,JSONArray row){
+    static PendingIntent action(Context c,int mode,String user,JSONArray row){
         Intent intent=new Intent(c,Action.class).setAction(java.util.UUID.randomUUID().toString())
             .putExtra("user",user).putExtra("day",LocalDate.now().toString())
-            .putExtra("url",mode==0?MainActivity.LOCAL:MainActivity.CLOUD);
+            .putExtra("url",mode==0?MainActivity.LOCAL:c.getSharedPreferences("MainActivity",0).getString("server",MainActivity.CLOUD));
         if(row!=null)intent.putExtra("row",row.toString());
         return PendingIntent.getActivity(c,0,intent,PendingIntent.FLAG_IMMUTABLE);
     }
@@ -146,6 +146,7 @@ public class TodayWidget extends AppWidgetProvider {
                 try{
                     JSONArray rows=Reminder.sorted(new JSONArray(raw));
                     show(this,user.isEmpty()?0:1,rows,user);
+                    try{Reminder.today(this,user.isEmpty()?0:1,rows,user);}catch(Exception ignored){}
                     end(getIntent().hasExtra("row")?"已完成":"已添加到今天");
                 }catch(Exception e){end(raw.contains("expired")?"日期已变化，请点标题刷新":raw.contains("changed")?"任务已变化或同名，请打开工作台核对":"请检查登录、网络或未保存的编辑，刷新后核对");}
             });
