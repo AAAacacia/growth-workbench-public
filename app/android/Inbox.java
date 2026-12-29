@@ -89,10 +89,14 @@ public class Inbox extends Activity {
             startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)
                 .putExtra(Intent.EXTRA_MIME_TYPES,types.values().toArray(new String[0])),7);
         }catch(ActivityNotFoundException e){tip("未找到文件选择器");}});
+        TextView locate=line(box,"按 AI 回复找资料     ›",15,0xff174f69,true);
+        card(locate,0xffe1eef5);locate.setOnClickListener(v->pasteRequest());
         tools(box);
         list=new LinearLayout(this);list.setOrientation(1);box.addView(list);refresh();
         String id=in.getStringExtra("item");
         if(saved==null&&id!=null)detail(id);
+        String reply=in.getStringExtra("requestReply");
+        if(saved==null&&reply!=null)showRequests(reply);
     }
     private final Map<String,JSONObject> cache=new LinkedHashMap<>();
     private String category="全部",query="";
@@ -243,6 +247,15 @@ public class Inbox extends Activity {
         if(text.length()>20000){tip("文字超过两万字，请改用文件导入");if(importing)finish();return;}
         if(uri==null){
             if(text.isEmpty()){fail();return;}
+            if(!StudyIndex.requests(text).isEmpty()){
+                new AlertDialog.Builder(this).setTitle("发现资料编号")
+                    .setMessage("在本机查找对应资料？不会自动发送任何内容。")
+                    .setPositiveButton("查找资料",(d,i)->{
+                        startActivity(new Intent(this,Inbox.class).setAction("inbox").putExtra("requestReply",text));finish();
+                    }).setNeutralButton("存为文字",(d,i)->preview(null,text,subject==null?text.split("\n",2)[0]:subject,"","",0))
+                    .setNegativeButton("取消",(d,i)->finish()).setOnCancelListener(d->finish()).show();
+                return;
+            }
             preview(null,text,subject==null||subject.trim().isEmpty()?text.split("\n",2)[0]:subject,"","",0);return;
         }
         if(!"content".equals(uri.getScheme())||AUTH.equals(uri.getAuthority())
@@ -450,6 +463,53 @@ public class Inbox extends Activity {
             if(which==-3)task(id,title);else detail(id);
         });
     }
+    private SharedPreferences batches(){return getSharedPreferences("brief-batches",0);}
+    private void pruneBatches(){
+        SharedPreferences.Editor editor=batches().edit();
+        for(String key:batches().getAll().keySet()){
+            if(!StudyIndex.active(batches().getLong(key,0),System.currentTimeMillis()))editor.remove(key);
+        }
+        editor.apply();
+    }
+    private void rememberBrief(String batch,List<String> ids){
+        pruneBatches();
+        SharedPreferences.Editor editor=batches().edit();
+        long now=System.currentTimeMillis();
+        for(int i=0;i<ids.size();i++)editor.putLong("WB-"+batch+"-"+(i+1)+":"+ids.get(i),now);
+        editor.apply();
+    }
+    private void pasteRequest(){
+        EditText input=new EditText(this);input.setHint("粘贴 AI 回复，保留「调阅 WB-…」行");
+        input.setMinLines(3);input.setMaxLines(6);input.setTextSize(15);
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(20000)});
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("按 AI 回复找资料")
+            .setMessage("只查本机近 7 天分享的编号。找到后由你选择要发的原文。")
+            .setView(input).setPositiveButton("查找",null).setNegativeButton("取消",null)
+            .setNeutralButton("清除编号",(d,i)->new AlertDialog.Builder(this).setMessage("让所有旧编号失效？原资料将保留。")
+                .setNegativeButton("取消",null).setPositiveButton("清除",(a,b)->{batches().edit().clear().apply();tip("编号已清除");}).show()).show();
+        dialog.getButton(-1).setOnClickListener(v->{
+            if(showRequests(input.getText().toString()))dialog.dismiss();
+        });
+    }
+    private boolean showRequests(String reply){
+        List<String> codes=StudyIndex.requests(reply);
+        if(codes.isEmpty()){tip("未识别编号，请保留单独一行的「调阅 WB-xxxxxxxx-1」");return false;}
+        pruneBatches();
+        Map<String,String> index=StudyIndex.resolve(batches().getAll(),System.currentTimeMillis());
+        ArrayList<String> ids=new ArrayList<>(),labels=new ArrayList<>();
+        for(String code:codes){
+            String id=index.get(code);
+            JSONObject o=id==null?null:get(this,id);
+            if(o==null)continue;
+            ids.add(id);labels.add(o.optString("name")+"\n"+code+"  ·  "+o.optString("kind"));
+        }
+        if(ids.isEmpty()){tip("本机没有对应资料，编号可能已过期或被清除");return false;}
+        int missing=codes.size()-ids.size();
+        AlertDialog d=new AlertDialog.Builder(this).setTitle("点开核对 · 未发送"+(missing==0?"":" · "+missing+" 项未找到"))
+            .setItems(labels.toArray(new String[0]),null).setNegativeButton("关闭",null).show();
+        d.getListView().setOnItemClickListener((p,v,i,l)->detail(ids.get(i)));
+        return true;
+    }
     void selectBrief(ArrayList<String> ids){
         String[] labels=new String[ids.size()];
         boolean[] checked=new boolean[labels.length];
@@ -462,22 +522,36 @@ public class Inbox extends Activity {
             .setNegativeButton("取消",null).setPositiveButton("预览",null).show();
         d.getButton(-1).setOnClickListener(v->{
             ArrayList<String[]> rows=new ArrayList<>();
+            ArrayList<String> selected=new ArrayList<>();
+            String batch=UUID.randomUUID().toString().substring(0,8).toUpperCase(Locale.ROOT);
             for(int i=0;i<checked.length;i++)if(checked[i]){
                 JSONObject item=cache.get(ids.get(i));
-                if(item!=null)rows.add(new String[]{item.optString("name"),item.optString("abstract")});
+                if(item!=null){
+                    selected.add(ids.get(i));
+                    rows.add(new String[]{item.optString("name"),item.optString("abstract"),item.optString("kind")});
+                }
             }
             if(rows.isEmpty()||rows.size()>10){Toast.makeText(this,"请选择 1 到 10 项",Toast.LENGTH_SHORT).show();return;}
             LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
-            box.setPadding(36,12,36,12);
+            box.setPadding(dp(16),dp(4),dp(16),dp(8));
+            CheckBox ask=new CheckBox(this);ask.setText("让 AI 按编号索取原文");box.addView(ask);
+            TextView help=new TextView(this);help.setText("将回复分享回工作台，或粘贴到「按 AI 回复找资料」。编号 7 天内有效，仅供本机查找。");
+            help.setVisibility(View.GONE);box.addView(help);
             CheckBox include=new CheckBox(this);include.setText("附上已保存的摘要");box.addView(include);
             TextView preview=new TextView(this);preview.setTextSize(16);preview.setTextIsSelectable(true);
             preview.setText(StudyIndex.brief(rows,false));box.addView(preview);
-            include.setOnCheckedChangeListener((button,on)->preview.setText(StudyIndex.brief(rows,on)));
+            CompoundButton.OnCheckedChangeListener update=(button,on)->{
+                help.setVisibility(ask.isChecked()?View.VISIBLE:View.GONE);
+                preview.setText(ask.isChecked()?StudyIndex.reviewBrief(rows,include.isChecked(),batch):StudyIndex.brief(rows,include.isChecked()));
+            };
+            ask.setOnCheckedChangeListener(update);include.setOnCheckedChangeListener(update);
             ScrollView scroll=new ScrollView(this);scroll.addView(box);
             new AlertDialog.Builder(this).setTitle("核对分享文字 · 不含附件").setView(scroll)
                 .setNegativeButton("返回",null).setNeutralButton("复制清单",(a,b)->{
+                    if(ask.isChecked())rememberBrief(batch,selected);
                     ((ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("资料清单",preview.getText().toString()));d.dismiss();
                 }).setPositiveButton("选择应用",(a,b)->{
+                    if(ask.isChecked())rememberBrief(batch,selected);
                     shareOut(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,preview.getText().toString()));d.dismiss();
                 }).show();
         });
@@ -524,7 +598,18 @@ public class Inbox extends Activity {
                 catch(Exception e){tip("请安装支持此文件的查看应用");}
             });
         }
-        if(!text.isEmpty())line(box,text,16,0xff132e46,false).setTextIsSelectable(true);
+        if(!text.isEmpty()){
+            line(box,text,16,0xff132e46,false).setTextIsSelectable(true);
+            TextView excerptShare=line(box,"选发文字与链接   ›",16,0xff126052,true);card(excerptShare,0xffe0f4ef);
+            excerptShare.setOnClickListener(v->{
+                EditText draft=new EditText(this);draft.setText(text);draft.setMaxLines(8);
+                new AlertDialog.Builder(this).setTitle("核对后分享").setMessage("可删去私人信息和链接参数，不会改动原文。")
+                    .setView(draft).setNegativeButton("取消",null).setPositiveButton("选择应用",(a,b)->{
+                        String value=draft.getText().toString().trim();
+                        if(!value.isEmpty())shareOut(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,value));
+                    }).show();
+            });
+        }
         String excerpt=o.optString("excerpt");
         if(!excerpt.isEmpty()){
             line(box,"正文摘录 · 仅供检索",14,0xff126052,true);
