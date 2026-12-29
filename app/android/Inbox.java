@@ -55,6 +55,7 @@ public class Inbox extends Activity {
         super.onCreate(saved);
         getWindow().setStatusBarColor(0xff132e46);
         Intent in=getIntent();
+        migrate();
         if(Intent.ACTION_SEND.equals(in.getAction())){
             if(saved!=null){finish();return;}
             importing=true;
@@ -80,33 +81,154 @@ public class Inbox extends Activity {
             v.setPadding(a.left,a.top,a.right,a.bottom);return i;
         });
         line(box,"‹  返回工作台",15,0xff086754,true).setOnClickListener(v->finish());
-        line(box,"随手收集",29,0xff132e46,true);
-        line(box,"仅在这台手机保存。可从其他应用分享，也可导入单个文件。",14,0xff506579,false);
+        line(box,"随手收集",27,0xff132e46,true);
+        line(box,"仅存本机 · 自动分类，提交提示请核对原文。",14,0xff506579,false);
         TextView pick=line(box,"＋  导入文件     ·     每份最多 32 MB",16,Color.WHITE,true);
         card(pick,0xff126052);
         pick.setOnClickListener(v->{try{
             startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)
                 .putExtra(Intent.EXTRA_MIME_TYPES,types.values().toArray(new String[0])),7);
         }catch(ActivityNotFoundException e){tip("未找到文件选择器");}});
+        tools(box);
         list=new LinearLayout(this);list.setOrientation(1);box.addView(list);refresh();
         String id=in.getStringExtra("item");
         if(saved==null&&id!=null)detail(id);
     }
-    void refresh(){
+    private final Map<String,JSONObject> cache=new LinkedHashMap<>();
+    private String category="全部",query="";
+    private static final java.util.concurrent.ExecutorService worker=java.util.concurrent.Executors.newSingleThreadExecutor();
+    private void tools(LinearLayout box){
+        EditText search=new EditText(this);search.setSingleLine();search.setHint("搜标题、原文件名或正文");
+        search.setTextSize(16);search.setPadding(dp(12),dp(12),dp(12),dp(12));
+        box.addView(search);
+        LinearLayout filters=new LinearLayout(this);box.addView(filters);
+        for(String name:new String[]{"全部","作业","通知","课件","其他"}){
+            TextView v=new TextView(this);v.setText(name);v.setTextSize(14);
+            filters.addView(v,new LinearLayout.LayoutParams(0,dp(44),1));
+            v.setOnClickListener(w->{
+                category=name;
+                for(int i=0;i<filters.getChildCount();i++){
+                    TextView chip=(TextView)filters.getChildAt(i);
+                    boolean selected=chip==v;chip.setSelected(selected);
+                    GradientDrawable bg=new GradientDrawable();
+                    bg.setCornerRadius(dp(14));bg.setColor(selected?0xff154f52:Color.TRANSPARENT);
+                    chip.setBackground(bg);chip.setGravity(Gravity.CENTER);
+                    chip.setTextColor(selected?Color.WHITE:0xff35536b);
+                }
+                drawList();
+            });
+        }
+        filters.getChildAt(0).performClick();
+        search.addTextChangedListener(new android.text.TextWatcher(){
+            public void afterTextChanged(android.text.Editable s){query=s.toString().trim();drawList();}
+            public void beforeTextChanged(CharSequence s,int i,int n,int m){}
+            public void onTextChanged(CharSequence s,int i,int n,int m){}
+        });
+    }
+    static String body(JSONObject item){
+        return item.optString("text")+"\n"+item.optString("excerpt");
+    }
+    static String group(JSONObject o){
+        return StudyIndex.category(o.optString("name")+" "+o.optString("original"),body(o));
+    }
+    private void drawList(){
         if(list==null)return;
         list.removeAllViews();
-        List<String> keys=new ArrayList<>(records(this).getAll().keySet());
-        keys.sort((a,b)->Long.compare(stamp(b),stamp(a)));
-        line(list,"最近收集   ·   "+keys.size(),14,0xff486376,true);
-        if(keys.isEmpty())line(list,"在浏览器里点「分享 → 成长工作台」，试着收藏第一篇文章。",16,0xff132e46,false);
-        for(String id:keys){
-            JSONObject item=get(this,id);if(item==null)continue;
+        int count=0;
+        TextView heading=line(list,"",14,0xff486376,true);
+        for(Map.Entry<String,JSONObject> entry:cache.entrySet()){
+            String id=entry.getKey();JSONObject item=entry.getValue();
+            String kind=group(item);
+            if(!category.equals("全部")&&!category.equals(kind))continue;
+            String name=item.optString("name"),text=body(item);
+            String hit=query.isEmpty()?"":StudyIndex.match(name+" "+item.optString("original")+" "+item.optString("kind")+" "+text,query);
+            if(hit==null)continue;
+            count++;
             String date=Instant.ofEpochMilli(item.optLong("time")).atZone(ZoneId.systemDefault()).toLocalDate().toString();
-            TextView v=line(list,item.optString("name")+"\n"+item.optString("kind")+"   ·   "+date,16,0xff132e46,true);
+            String hint=query.isEmpty()?StudyIndex.hint(text):hit;
+            String meta=kind+"   ·   "+item.optString("kind")+"   ·   "+date;
+            android.text.SpannableStringBuilder content=new android.text.SpannableStringBuilder(meta);
+            content.setSpan(new android.text.style.ForegroundColorSpan(0xff116955),0,meta.length(),33);
+            content.setSpan(new android.text.style.RelativeSizeSpan(.82f),0,meta.length(),33);
+            content.append("\n").append(name);
+            if(!hint.isEmpty()){
+                int start=content.length();content.append("\n").append(hint);
+                content.setSpan(new android.text.style.ForegroundColorSpan(0xff536680),start,content.length(),33);
+                content.setSpan(new android.text.style.RelativeSizeSpan(.86f),start,content.length(),33);
+            }
+            TextView v=line(list,"",16,0xff132e46,true);v.setText(content);v.setMaxLines(5);v.setEllipsize(android.text.TextUtils.TruncateAt.END);
             card(v,Color.WHITE);v.setOnClickListener(w->detail(id));
         }
+        heading.setText((query.isEmpty()?"最近收集":"找到资料")+"   ·   "+count);
+        if(count==0)line(list,cache.isEmpty()?"在浏览器里点「分享 → 成长工作台」，收藏第一篇文章。":"没有匹配项，试试切到「全部」或减少关键词。",16,0xff132e46,false);
     }
-    long stamp(String id){JSONObject o=get(this,id);return o==null?0:o.optLong("time");}
+    void refresh(){
+        if(list==null)return;
+        cache.clear();
+        for(String id:records(this).getAll().keySet()){
+            JSONObject o=get(this,id);if(o!=null)cache.put(id,o);
+        }
+        List<String> keys=new ArrayList<>(cache.keySet());
+        keys.sort((a,b)->Long.compare(cache.get(b).optLong("time"),cache.get(a).optLong("time")));
+        for(String id:keys)cache.put(id,cache.remove(id));
+        drawList();
+    }
+    static class PdfText{
+        static String extract(File f)throws Exception{
+            StringBuilder s=new StringBuilder();
+            try(android.graphics.pdf.PdfRenderer pdf=new android.graphics.pdf.PdfRenderer(ParcelFileDescriptor.open(f,ParcelFileDescriptor.MODE_READ_ONLY))){
+                for(int i=0;i<Math.min(30,pdf.getPageCount())&&s.length()<StudyIndex.LIMIT;i++){
+                    try(android.graphics.pdf.PdfRenderer.Page p=pdf.openPage(i)){
+                        for(android.graphics.pdf.content.PdfPageTextContent chunk:p.getTextContents()){
+                            String t=chunk.getText();int room=StudyIndex.LIMIT-s.length();
+                            if(room<=0)break;
+                            s.append(t,0,Math.min(room,t.length())).append('\n');
+                        }
+                    }
+                }
+            }
+            return s.toString().trim();
+        }
+    }
+    void index(String id,JSONObject o)throws Exception{
+        String ext=o.optString("ext");
+        File f=ext.isEmpty()?null:file(this,id);
+        o.put("digest",StudyIndex.digest(f,o.optString("text")));
+        String excerpt="";
+        try{
+            if(ext.equals("txt"))excerpt=StudyIndex.plain(f);
+            if(ext.equals("docx"))excerpt=StudyIndex.word(f);
+            if(ext.equals("pdf")&&Build.VERSION.SDK_INT>=35)excerpt=PdfText.extract(f);
+        }catch(Exception ignored){}
+        o.put("excerpt",excerpt);
+    }
+    void migrate(){
+        worker.execute(()->{
+            boolean changed=false;
+            for(String id:records(this).getAll().keySet()){
+                JSONObject o=get(this,id);if(o==null||o.has("digest"))continue;
+                try{
+                    index(id,o);
+                    synchronized(Inbox.class){
+                        if(records(this).contains(id)){
+                            records(this).edit().putString(id,o.toString()).apply();changed=true;
+                        }
+                    }
+                }catch(Exception ignored){}
+            }
+            if(changed)runOnUiThread(()->{if(!isDestroyed())refresh();});
+        });
+    }
+    String existing(JSONObject item){
+        for(String id:records(this).getAll().keySet()){
+            JSONObject other=get(this,id);
+            if(other!=null&&other.optString("digest").equals(item.optString("digest"))&&
+                other.optString("text").equals(item.optString("text"))&&
+                other.optString("ext").equals(item.optString("ext"))&&
+                (other.optString("ext").isEmpty()||file(this,id).exists()))return id;
+        }
+        return null;
+    }
     @Override protected void onActivityResult(int code,int result,Intent in){
         super.onActivityResult(code,result,in);
         if(code==7&&result==RESULT_OK&&in!=null)receive(in.getData(),"",null);
@@ -172,13 +294,27 @@ public class Inbox extends Activity {
             String label=name.getText().toString().trim();if(label.isEmpty()){name.setError("请填写名称");return;}
             dialog.setCancelable(false);
             for(int b:new int[]{-1,-2,-3})dialog.getButton(b).setEnabled(false);
-            dialog.setTitle("正在保存…");
-            new Thread(()->{
+            dialog.setTitle("正在整理资料…");
+            worker.execute(()->{
                 String id=UUID.randomUUID().toString();File target=file(this,id);
                 try{
                     if(src!=null)copy(src,target);
                     JSONObject o=new JSONObject().put("name",label).put("kind",kind).put("text",text)
                         .put("time",System.currentTimeMillis()).put("ext",ext).put("original",original);
+                    index(id,o);
+                    String duplicate=existing(o);
+                    if(duplicate!=null){
+                        target.delete();
+                        runOnUiThread(()->{
+                            if(isDestroyed())return;
+                            dialog.dismiss();refresh();
+                            JSONObject old=get(this,duplicate);
+                            tip("已有相同资料，保留原副本");
+                            if(which==-3&&old!=null)task(duplicate,old.optString("name"));
+                            if(importing)finish();
+                        });
+                        return;
+                    }
                     if(!records(this).edit().putString(id,o.toString()).commit())throw new IOException();
                     runOnUiThread(()->{
                         if(isDestroyed())return;
@@ -187,7 +323,7 @@ public class Inbox extends Activity {
                         if(importing)finish();
                     });
                 }catch(Exception e){target.delete();runOnUiThread(()->{if(!isDestroyed()){dialog.dismiss();fail();}});}
-            }).start();
+            });
         });
     }
     void copy(Uri src,File dest)throws IOException{
@@ -211,6 +347,11 @@ public class Inbox extends Activity {
         String name=o.optString("name"),text=o.optString("text"),ext=o.optString("ext");
         ScrollView scroll=new ScrollView(this);LinearLayout box=new LinearLayout(this);box.setOrientation(1);scroll.addView(box);
         box.setPadding(dp(14),0,dp(14),0);
+        String hint=StudyIndex.hint(body(o));
+        if(!hint.isEmpty()){
+            line(box,"提交与截止线索 · 请核对原文",14,0xff925210,true);
+            line(box,hint,16,0xff263c51,false).setTextIsSelectable(true);
+        }
         if(!ext.isEmpty()){
             TextView open=line(box,"打开 "+ext.toUpperCase(Locale.ROOT)+"   ›",16,Color.WHITE,true);card(open,0xff126052);
             open.setOnClickListener(v->{
@@ -221,6 +362,13 @@ public class Inbox extends Activity {
             });
         }
         if(!text.isEmpty())line(box,text,16,0xff132e46,false).setTextIsSelectable(true);
+        String excerpt=o.optString("excerpt");
+        if(!excerpt.isEmpty()){
+            line(box,"正文摘录 · 仅供检索",14,0xff126052,true);
+            line(box,excerpt,15,0xff233b52,false).setTextIsSelectable(true);
+        }else if(!ext.isEmpty()){
+            line(box,!o.has("digest")?"正在建立索引，请稍后重新打开。":ext.equals("pdf")&&Build.VERSION.SDK_INT<35?"PDF 正文检索需要 Android 15 或以上。":"未提取到正文，仍可按文件名查找。",14,0xff506579,false);
+        }
         for(String url:links(text)){
             TextView link=line(box,"打开 "+Uri.parse(url).getHost()+"   ↗",15,0xff126052,true);card(link,0xffe0f4ef);
             link.setOnClickListener(v->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE));}
@@ -231,7 +379,7 @@ public class Inbox extends Activity {
                 .setMessage("删除本机收集的副本？已有任务将保留，但无法再查看此资料。")
                 .setNegativeButton("取消",null).setPositiveButton("删除",(a,b)->{
                     File f=file(this,id);if(f.exists()&&!f.delete()){tip("删除失败");return;}
-                    records(this).edit().remove(id).apply();refresh();
+                    synchronized(Inbox.class){records(this).edit().remove(id).apply();}refresh();
                 }).show()).show();
     }
     public static class Share extends Inbox {

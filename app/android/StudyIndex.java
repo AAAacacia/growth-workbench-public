@@ -1,0 +1,97 @@
+package com.aaaacacia.growthworkbench;
+
+import java.io.*;
+import java.nio.charset.*;
+import java.security.MessageDigest;
+import java.util.*;
+import java.util.regex.*;
+import java.util.zip.*;
+import javax.xml.parsers.*;
+import org.xml.sax.*;
+import org.xml.sax.helpers.DefaultHandler;
+
+// Index only a bounded excerpt. File identity always covers all bytes.
+final class StudyIndex {
+    static final int LIMIT=12000;
+    private static final Pattern WORK=Pattern.compile("作业|习题|练习|试卷|实验报告|课程设计|答题|homework|assignment",Pattern.CASE_INSENSITIVE);
+    private static final Pattern NOTICE=Pattern.compile("通知|公告|报名|会议|考试安排|调课|讲座|提醒|缴费");
+    private static final Pattern COURSE=Pattern.compile("教材|课件|讲义|教程|笔记|课程|复习|第.{1,8}[章节讲]|lecture|slides",Pattern.CASE_INSENSITIVE);
+    static String category(String title,String body){
+        for(String part:new String[]{title,body}){
+            if(WORK.matcher(part).find())return "作业";
+            if(NOTICE.matcher(part).find())return "通知";
+            if(COURSE.matcher(part).find())return "课件";
+        }
+        return "其他";
+    }
+    static String clean(String s){return s.replaceAll("[\\s\\u3000]+"," ").trim();}
+    static String hint(String s){
+        String text=clean(s);
+        Matcher m=Pattern.compile("截止|截至|最迟|交作业|提交|上交|交至|上传|发送至|发至|交到|提交至|报名时间|deadline",Pattern.CASE_INSENSITIVE).matcher(text);
+        if(!m.find())return "";
+        int a=Math.max(0,m.start()-32),b=Math.min(text.length(),m.end()+64);
+        return (a==0?"":"…")+text.substring(a,b)+(b==text.length()?"":"…");
+    }
+    static String match(String s,String query){
+        String text=clean(s),lower=text.toLowerCase(Locale.ROOT);
+        int first=-1;
+        for(String word:clean(query).toLowerCase(Locale.ROOT).split(" ")){
+            int pos=lower.indexOf(word);
+            if(pos<0)return null;
+            if(first<0)first=pos;
+        }
+        int start=Math.min(text.length(),Math.max(0,first-16));
+        return (start==0?"":"…")+text.substring(start,Math.min(text.length(),start+64));
+    }
+    static String digest(File f,String text)throws Exception{
+        MessageDigest md=MessageDigest.getInstance("SHA-256");
+        if(f!=null){
+            try(InputStream in=new BufferedInputStream(new FileInputStream(f))){
+                byte[] buf=new byte[32768];int n;
+                while((n=in.read(buf))!=-1)md.update(buf,0,n);
+            }
+        }else md.update(text.getBytes(StandardCharsets.UTF_8));
+        return (f==null?"text:":"file:")+Base64.getEncoder().encodeToString(md.digest());
+    }
+    static String plain(File f)throws IOException{
+        byte[] buf=new byte[LIMIT*4];int size=0;
+        try(InputStream in=new FileInputStream(f)){
+            while(size<buf.length){int n=in.read(buf,size,buf.length-size);if(n<0)break;size+=n;}
+        }
+        String s=new String(buf,0,size,StandardCharsets.UTF_8);
+        if(s.startsWith("\uFFFD\uFFFD")&&size>1&&((buf[0]&255)==255||(buf[0]&255)==254))
+            s=new String(buf,0,size,StandardCharsets.UTF_16);
+        return s.substring(0,Math.min(s.length(),LIMIT)).replace("\uFEFF","");
+    }
+    static String word(File f)throws Exception{
+        try(ZipFile zip=new ZipFile(f)){
+            ZipEntry entry=zip.getEntry("word/document.xml");
+            if(entry==null||entry.getSize()<0||entry.getSize()>8*1024*1024)return "";
+            try(InputStream stream=zip.getInputStream(entry)){
+                ByteArrayOutputStream out=new ByteArrayOutputStream();
+                byte[] buf=new byte[8192];int n;
+                while((n=stream.read(buf))!=-1){
+                    if(out.size()+n>8*1024*1024)return "";
+                    out.write(buf,0,n);
+                }
+                String xml=out.toString("UTF-8");
+                if(xml.contains("<!DOCTYPE")||xml.contains("<!ENTITY")||xml.indexOf(0)>=0)return "";
+                SAXParserFactory factory=SAXParserFactory.newInstance();factory.setNamespaceAware(true);
+                StringBuilder body=new StringBuilder();
+                factory.newSAXParser().parse(new InputSource(new StringReader(xml)),new DefaultHandler(){
+                    boolean writing;
+                    @Override public InputSource resolveEntity(String publicId,String systemId)throws SAXException{throw new SAXException();}
+                    @Override public void startElement(String uri,String name,String q,Attributes attrs){writing=name.equals("t");}
+                    @Override public void characters(char[] c,int start,int len){
+                        if(writing&&body.length()<LIMIT)body.append(c,start,Math.min(len,LIMIT-body.length()));
+                    }
+                    @Override public void endElement(String uri,String name,String q){
+                        writing=false;
+                        if(name.equals("p")&&body.length()<LIMIT)body.append('\n');
+                    }
+                });
+                return body.toString().trim();
+            }
+        }
+    }
+}
