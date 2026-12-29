@@ -82,7 +82,7 @@ public class Inbox extends Activity {
         });
         line(box,"‹  返回工作台",15,0xff086754,true).setOnClickListener(v->finish());
         line(box,"随手收集",27,0xff132e46,true);
-        line(box,"仅存本机 · 自动分类，提交提示请核对原文。",14,0xff506579,false);
+        line(box,"资料保存在本机 · 点开可选 AI 读资料。",14,0xff506579,false);
         TextView pick=line(box,"＋  导入文件     ·     每份最多 32 MB",16,Color.WHITE,true);
         card(pick,0xff126052);
         pick.setOnClickListener(v->{try{
@@ -141,11 +141,11 @@ public class Inbox extends Activity {
             String kind=group(item);
             if(!category.equals("全部")&&!category.equals(kind))continue;
             String name=item.optString("name"),text=body(item);
-            String hit=query.isEmpty()?"":StudyIndex.match(name+" "+item.optString("original")+" "+item.optString("kind")+" "+text,query);
+            String hit=query.isEmpty()?"":StudyIndex.match(name+" "+item.optString("original")+" "+item.optString("kind")+" "+item.optString("abstract")+" "+item.optString("suggestion")+" "+item.optString("evidence")+" "+text,query);
             if(hit==null)continue;
             count++;
             String date=Instant.ofEpochMilli(item.optLong("time")).atZone(ZoneId.systemDefault()).toLocalDate().toString();
-            String hint=query.isEmpty()?StudyIndex.hint(text):hit;
+            String hint=query.isEmpty()?(item.has("abstract")?"AI · "+item.optString("abstract"):StudyIndex.hint(text)):hit;
             String meta=kind+"   ·   "+item.optString("kind")+"   ·   "+date;
             android.text.SpannableStringBuilder content=new android.text.SpannableStringBuilder(meta);
             content.setSpan(new android.text.style.ForegroundColorSpan(0xff116955),0,meta.length(),33);
@@ -210,8 +210,10 @@ public class Inbox extends Activity {
                 try{
                     index(id,o);
                     synchronized(Inbox.class){
-                        if(records(this).contains(id)){
-                            records(this).edit().putString(id,o.toString()).apply();changed=true;
+                        JSONObject latest=get(this,id);
+                        if(latest!=null){
+                            try{latest.put("digest",o.optString("digest")).put("excerpt",o.optString("excerpt"));}catch(JSONException e){continue;}
+                            records(this).edit().putString(id,latest.toString()).apply();changed=true;
                         }
                     }
                 }catch(Exception ignored){}
@@ -341,13 +343,125 @@ public class Inbox extends Activity {
             .putExtra("day",LocalDate.now().toString()).putExtra("inbox",id).putExtra("taskName",name));
     }
 
+    private boolean asking;
+    private String server(){
+        return getSharedPreferences("MainActivity",0).getString("server",MainActivity.CLOUD);
+    }
+    private void analyze(String id,JSONObject record,AlertDialog parent){
+        String base=server();
+        if(base.isEmpty()){tip("请先在工作台配置云端地址并登录");return;}
+        String source=body(record).trim();
+        LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);
+        panel.setPadding(dp(12),dp(4),dp(12),dp(6));
+        ScrollView scroller=new ScrollView(this);scroller.addView(panel);
+        String intro=source.length()>MaterialClient.LIMIT?"正文较长，已选开头部分，可替换成重点段落。":
+            source.isEmpty()?"未提取到正文，请粘贴想分析的文字。":"可删去个人信息，或换成想读的段落。";
+        line(panel,intro,14,0xff35536b,false);
+        EditText input=new EditText(this);
+        input.setTextSize(16);input.setMinLines(3);input.setMaxLines(7);
+        input.setGravity(Gravity.TOP|Gravity.START);
+        input.setHint("粘贴需要分析的文字");
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(MaterialClient.LIMIT)});
+        input.setText(MaterialClient.excerpt(source));input.setSelection(0);
+        panel.addView(input);
+        TextView facts=line(panel,"",14,0xff96530c,false);
+        Runnable update=()->{
+            String signals=StudyIndex.signals(input.getText().toString());
+            facts.setText(input.length()+" / "+MaterialClient.LIMIT+" 字"+(signals.isEmpty()?"":"\n时间与提交线索 · 原文\n"+signals));
+        };
+        update.run();
+        input.addTextChangedListener(new android.text.TextWatcher(){
+            public void afterTextChanged(android.text.Editable s){update.run();}
+            public void beforeTextChanged(CharSequence s,int i,int n,int m){}
+            public void onTextChanged(CharSequence s,int i,int n,int m){}
+        });
+        line(panel,"仅将上方文字经 "+base+" 发给 DeepSeek，不附原文件。"+
+            (base.startsWith("http:")?"当前为 HTTP 明文连接，请勿发送敏感内容。":""),13,0xff526477,false);
+        TextView status=line(panel,"",14,0xff126052,true);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("AI 读资料").setView(scroller)
+            .setNegativeButton("关闭",null).setPositiveButton("发送给 DeepSeek",null).create();
+        dialog.show();
+        Button send=dialog.getButton(-1);
+        send.setOnClickListener(view->{
+            if(asking){tip("有一份资料正在分析，请稍候");return;}
+            String selection=input.getText().toString().trim();
+            if(selection.isEmpty()){input.setError("请填写要分析的内容");return;}
+            if(!server().equals(base)){tip("服务器已更换，请重新打开");return;}
+            String cookie=android.webkit.CookieManager.getInstance().getCookie(base);
+            asking=true;send.setEnabled(false);input.setEnabled(false);
+            status.setText("正在分析这段文字，关闭后不保存结果。");
+            new Thread(()->{
+                try{
+                    JSONObject me=new JSONObject(MaterialClient.request(base,cookie,null,null)).optJSONObject("user");
+                    if(me==null)throw new SecurityException();
+                    JSONObject request=new JSONObject().put("kind","review").put("goal","总结笔记")
+                        .put("facts",new JSONArray("[0,0,0,0,null]")).put("note",selection);
+                    JSONArray parts=new JSONObject(MaterialClient.request(base,cookie,me.getString("username"),request.toString())).getJSONArray("parts");
+                    String summary=parts.getString(0).trim(),next=parts.getString(1).trim();
+                    if(summary.isEmpty()||next.isEmpty()||summary.length()>120||next.length()>120)throw new IOException();
+                    runOnUiThread(()->{
+                        asking=false;
+                        if(isDestroyed()||isFinishing()||!dialog.isShowing())return;
+                        dialog.dismiss();
+                        confirmCard(id,selection,summary,next,parent);
+                    });
+                }catch(Exception e){
+                    runOnUiThread(()->{
+                        asking=false;
+                        if(isDestroyed()||!dialog.isShowing())return;
+                        send.setEnabled(true);input.setEnabled(true);
+                        status.setText(e instanceof SecurityException?"请先在云端登录并确认已开通 AI。":"分析未成功，请检查网络和模型额度。原资料与已有摘要都保留。");
+                        status.requestFocus();
+                    });
+                }
+            }).start();
+        });
+    }
+    private void confirmCard(String id,String selection,String summary,String next,AlertDialog parent){
+        LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);
+        panel.setPadding(dp(16),dp(4),dp(16),dp(6));
+        ScrollView scroll=new ScrollView(this);scroll.addView(panel);
+        line(panel,"摘要 · 可以修改",14,0xff126052,true);
+        EditText result=new EditText(this);result.setText(summary);result.setTextSize(16);panel.addView(result);
+        String signals=StudyIndex.signals(selection);
+        if(!signals.isEmpty())line(panel,"时间与提交线索 · 请核对\n"+signals,14,0xff8d520f,false);
+        line(panel,"下一步 · 安排时作为任务名称",14,0xff126052,true);
+        EditText step=new EditText(this);step.setText(next);step.setTextSize(16);panel.addView(step);
+        line(panel,"确认后替换这份资料的本机摘要，不自动设置截止时间。",13,0xff526477,false);
+        AlertDialog d=new AlertDialog.Builder(this).setTitle("核对 AI 建议").setView(scroll)
+            .setNegativeButton("取消",null).setNeutralButton("存并安排今天",null).setPositiveButton("保存",null).create();
+        d.show();
+        for(int which:new int[]{-1,-3})d.getButton(which).setOnClickListener(v->{
+            String title=step.getText().toString().trim(),description=result.getText().toString().trim();
+            if(description.isEmpty()||description.length()>600){result.setError("摘要需要 1 至 600 字");return;}
+            if(title.isEmpty()||title.length()>240){step.setError("下一步需要 1 至 240 字");return;}
+            synchronized(Inbox.class){
+                JSONObject current=get(this,id);
+                if(current==null){tip("这份资料已被删除");return;}
+                try{
+                    current.put("abstract",description).put("suggestion",title).put("evidence",signals);
+                    records(this).edit().putString(id,current.toString()).apply();
+                }catch(Exception e){tip("保存失败");return;}
+            }
+            d.dismiss();parent.dismiss();refresh();tip("已保存到本机，可搜索摘要");
+            if(which==-3)task(id,title);else detail(id);
+        });
+    }
     void detail(String id){
         JSONObject o=get(this,id);
         if(o==null){tip("找不到资料，可能已从本机删除");return;}
         String name=o.optString("name"),text=o.optString("text"),ext=o.optString("ext");
         ScrollView scroll=new ScrollView(this);LinearLayout box=new LinearLayout(this);box.setOrientation(1);scroll.addView(box);
         box.setPadding(dp(14),0,dp(14),0);
-        String hint=StudyIndex.hint(body(o));
+        TextView ai=line(box,o.has("abstract")?"AI 读资料    ·    重新分析    ›":"AI 读资料    ·    摘要与下一步    ›",16,0xff45388e,true);
+        card(ai,0xffeeeaff);
+        TextView clear=null;
+        if(o.has("abstract")){
+            line(box,o.optString("abstract"),16,0xff162e45,true).setTextIsSelectable(true);
+            line(box,"下一步 · "+o.optString("suggestion"),15,0xff096555,false).setTextIsSelectable(true);
+            clear=line(box,"清除分析记录",14,0xff536980,false);
+        }
+        String hint=o.has("abstract")?o.optString("evidence"):StudyIndex.signals(body(o));
         if(!hint.isEmpty()){
             line(box,"提交与截止线索 · 请核对原文",14,0xff925210,true);
             line(box,hint,16,0xff263c51,false).setTextIsSelectable(true);
@@ -374,13 +488,25 @@ public class Inbox extends Activity {
             link.setOnClickListener(v->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE));}
                 catch(Exception e){tip("无法打开链接");}});
         }
-        new AlertDialog.Builder(this).setTitle(name).setView(scroll).setPositiveButton("安排今天",(d,i)->task(id,name))
+        AlertDialog parent=new AlertDialog.Builder(this).setTitle(name).setView(scroll).setPositiveButton("安排今天",(d,i)->task(id,o.optString("suggestion",name)))
             .setNegativeButton("返回",null).setNeutralButton("删除",(d,i)->new AlertDialog.Builder(this)
                 .setMessage("删除本机收集的副本？已有任务将保留，但无法再查看此资料。")
                 .setNegativeButton("取消",null).setPositiveButton("删除",(a,b)->{
                     File f=file(this,id);if(f.exists()&&!f.delete()){tip("删除失败");return;}
                     synchronized(Inbox.class){records(this).edit().remove(id).apply();}refresh();
                 }).show()).show();
+        ai.setOnClickListener(v->analyze(id,o,parent));
+        if(clear!=null)clear.setOnClickListener(v->new AlertDialog.Builder(this).setMessage("清除本机摘要、线索和建议？保留原资料和已有任务。")
+            .setNegativeButton("取消",null).setPositiveButton("清除",(d,i)->{
+                synchronized(Inbox.class){
+                    JSONObject data=get(this,id);
+                    if(data!=null){
+                        data.remove("abstract");data.remove("suggestion");data.remove("evidence");
+                        records(this).edit().putString(id,data.toString()).apply();
+                    }
+                }
+                parent.dismiss();refresh();detail(id);
+            }).show());
     }
     public static class Share extends Inbox {
         @Override public void onCreate(Bundle saved){

@@ -16,7 +16,7 @@ async function widgetUpdate(input){
    matches[0].done=true
    for(const s of matches[0].steps||[])s.done=true
   }else {
-   if(input.inbox&&rows.some(t=>t.inbox===input.inbox&&t.day===day&&!t.done))throw Error('changed')
+   if(input.inbox&&rows.some(t=>t.inbox===input.inbox&&t.day===day&&!t.done))throw Error('scheduled')
    rows.unshift({id,day,task:title,...(input.inbox?{inbox:input.inbox}:{}),done:false,steps:[],hour:'',goal:'',group:'',memo:'',shortcut:''})
   }
   localStorage.setItem(key,JSON.stringify(rows))

@@ -150,7 +150,7 @@ public class TodayWidget extends AppWidgetProvider {
                     show(this,user.isEmpty()?0:1,rows,user);
                     try{Reminder.today(this,user.isEmpty()?0:1,rows,user);}catch(Exception ignored){}
                     end(getIntent().hasExtra("row")?"已完成":"已添加到今天");
-                }catch(Exception e){end(raw.contains("expired")?"日期已变化，请点标题刷新":raw.contains("changed")?"任务已变化或同名，请打开工作台核对":"请检查登录、网络或未保存的编辑，刷新后核对");}
+                }catch(Exception e){end(raw.contains("scheduled")?"这份资料已安排在今天，保留原任务":raw.contains("expired")?"日期已变化，请点标题刷新":raw.contains("changed")?"任务已变化或同名，请打开工作台核对":"请检查登录、网络或未保存的编辑，刷新后核对");}
             });
         }
         @Override protected void onDestroy(){

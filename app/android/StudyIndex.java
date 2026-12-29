@@ -32,6 +32,26 @@ final class StudyIndex {
         int a=Math.max(0,m.start()-32),b=Math.min(text.length(),m.end()+64);
         return (a==0?"":"…")+text.substring(a,b)+(b==text.length()?"":"…");
     }
+    // Quote source fragments, never manufacture calendar dates from relative wording.
+    static String signals(String source){
+        String text=clean(source);
+        Pattern date=Pattern.compile("截止|截至|最迟|限时|deadline|(?:本周|下周|周|星期)[一二三四五六日天]|今天|明天|后天|[0-9]{1,2}月[0-9]{1,2}日|[0-9]{4}[-/.][0-9]{1,2}[-/.][0-9]{1,2}|[0-9]{1,2}[:：][0-9]{2}",Pattern.CASE_INSENSITIVE);
+        Pattern hand=Pattern.compile("提交|交作业|上交|交至|上传|发送至|发至|交到|提交至|发到|寄到|交给|缴交");
+        LinkedHashSet<String> result=new LinkedHashSet<>();
+        for(String sentence:text.split("[。！？；]")){
+            Matcher d=date.matcher(sentence),h=hand.matcher(sentence);
+            boolean due=d.find(),submit=h.find();
+            if(!due&&!submit)continue;
+            int at=due?d.start():h.start();
+            int a=Math.max(0,at-34),b=Math.min(sentence.length(),at+90);
+            String quote=(a==0?"":"…")+sentence.substring(a,b).trim()+(b<sentence.length()?"…":"");
+            if(!quote.isEmpty())result.add(quote);
+            if(submit&&h.start()>=b&&result.size()<3)
+                result.add("…"+sentence.substring(h.start(),Math.min(sentence.length(),h.start()+80)));
+            if(result.size()>=3)break;
+        }
+        return String.join("\n",result);
+    }
     static String match(String s,String query){
         String text=clean(s),lower=text.toLowerCase(Locale.ROOT);
         int first=-1;
