@@ -12,6 +12,15 @@ import org.xml.sax.helpers.DefaultHandler;
 
 // Index only a bounded excerpt. File identity always covers all bytes.
 final class StudyIndex {
+    static String brief(java.util.List<String[]> rows,boolean include){
+        StringBuilder out=new StringBuilder("资料清单");
+        int n=0;
+        for(String[] row:rows){
+            out.append("\n\n").append(++n).append(". ").append(row[0].trim());
+            if(include&&!row[1].trim().isEmpty())out.append("\n").append(row[1].trim());
+        }
+        return out.toString().replaceAll("(?i)https?://\\S+", "[链接已隐藏]");
+    }
     static final int LIMIT=12000;
     private static final Pattern WORK=Pattern.compile("作业|习题|练习|试卷|实验报告|课程设计|答题|homework|assignment",Pattern.CASE_INSENSITIVE);
     private static final Pattern NOTICE=Pattern.compile("通知|公告|报名|会议|考试安排|调课|讲座|提醒|缴费");

@@ -135,7 +135,8 @@ public class Inbox extends Activity {
         if(list==null)return;
         list.removeAllViews();
         int count=0;
-        TextView heading=line(list,"",14,0xff486376,true);
+        ArrayList<String> visible=new ArrayList<>();
+        TextView heading=line(list,"",16,0xff126052,true);
         for(Map.Entry<String,JSONObject> entry:cache.entrySet()){
             String id=entry.getKey();JSONObject item=entry.getValue();
             String kind=group(item);
@@ -143,6 +144,7 @@ public class Inbox extends Activity {
             String name=item.optString("name"),text=body(item);
             String hit=query.isEmpty()?"":StudyIndex.match(name+" "+item.optString("original")+" "+item.optString("kind")+" "+item.optString("abstract")+" "+item.optString("suggestion")+" "+item.optString("evidence")+" "+text,query);
             if(hit==null)continue;
+            visible.add(id);
             count++;
             String date=Instant.ofEpochMilli(item.optLong("time")).atZone(ZoneId.systemDefault()).toLocalDate().toString();
             String hint=query.isEmpty()?(item.has("abstract")?"AI · "+item.optString("abstract"):StudyIndex.hint(text)):hit;
@@ -159,7 +161,8 @@ public class Inbox extends Activity {
             TextView v=line(list,"",16,0xff132e46,true);v.setText(content);v.setMaxLines(5);v.setEllipsize(android.text.TextUtils.TruncateAt.END);
             card(v,Color.WHITE);v.setOnClickListener(w->detail(id));
         }
-        heading.setText((query.isEmpty()?"最近收集":"找到资料")+"   ·   "+count);
+        heading.setText((query.isEmpty()?"最近收集":"找到资料")+"   ·   "+count+(count>0?"      分享清单  ›":""));
+        if(count>0){heading.setMinHeight((int)(48*getResources().getDisplayMetrics().density));heading.setOnClickListener(v->selectBrief(visible));}
         if(count==0)line(list,cache.isEmpty()?"在浏览器里点「分享 → 成长工作台」，收藏第一篇文章。":"没有匹配项，试试切到「全部」或减少关键词。",16,0xff132e46,false);
     }
     void refresh(){
@@ -447,6 +450,43 @@ public class Inbox extends Activity {
             if(which==-3)task(id,title);else detail(id);
         });
     }
+    void selectBrief(ArrayList<String> ids){
+        String[] labels=new String[ids.size()];
+        boolean[] checked=new boolean[labels.length];
+        for(int i=0;i<labels.length;i++){
+            JSONObject item=cache.get(ids.get(i));
+            labels[i]=item.optString("name")+(item.optString("abstract").trim().isEmpty()?" · 仅标题":" · 有摘要");
+        }
+        AlertDialog d=new AlertDialog.Builder(this).setTitle("选择资料 · 最多 10 项")
+            .setMultiChoiceItems(labels,checked,(dialog,i,on)->checked[i]=on)
+            .setNegativeButton("取消",null).setPositiveButton("预览",null).show();
+        d.getButton(-1).setOnClickListener(v->{
+            ArrayList<String[]> rows=new ArrayList<>();
+            for(int i=0;i<checked.length;i++)if(checked[i]){
+                JSONObject item=cache.get(ids.get(i));
+                if(item!=null)rows.add(new String[]{item.optString("name"),item.optString("abstract")});
+            }
+            if(rows.isEmpty()||rows.size()>10){Toast.makeText(this,"请选择 1 到 10 项",Toast.LENGTH_SHORT).show();return;}
+            LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
+            box.setPadding(36,12,36,12);
+            CheckBox include=new CheckBox(this);include.setText("附上已保存的摘要");box.addView(include);
+            TextView preview=new TextView(this);preview.setTextSize(16);preview.setTextIsSelectable(true);
+            preview.setText(StudyIndex.brief(rows,false));box.addView(preview);
+            include.setOnCheckedChangeListener((button,on)->preview.setText(StudyIndex.brief(rows,on)));
+            ScrollView scroll=new ScrollView(this);scroll.addView(box);
+            new AlertDialog.Builder(this).setTitle("核对分享文字 · 不含附件").setView(scroll)
+                .setNegativeButton("返回",null).setNeutralButton("复制清单",(a,b)->{
+                    ((ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("资料清单",preview.getText().toString()));d.dismiss();
+                }).setPositiveButton("选择应用",(a,b)->{
+                    shareOut(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,preview.getText().toString()));d.dismiss();
+                }).show();
+        });
+    }
+    void shareOut(Intent send){
+        try{startActivity(Intent.createChooser(send,"分享给"));}
+        catch(ActivityNotFoundException e){Toast.makeText(this,"没有可接收的应用",Toast.LENGTH_SHORT).show();}
+    }
+
     void detail(String id){
         JSONObject o=get(this,id);
         if(o==null){tip("找不到资料，可能已从本机删除");return;}
@@ -467,6 +507,15 @@ public class Inbox extends Activity {
             line(box,hint,16,0xff263c51,false).setTextIsSelectable(true);
         }
         if(!ext.isEmpty()){
+            TextView shareFile=line(box,"单独分享原件   ›",16,0xff126052,true);
+            shareFile.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("分享完整文件？")
+                .setMessage("接收应用可读取并保存原件，包括文件内部信息。请确认内容适合分享。")
+                .setNegativeButton("取消",null).setPositiveButton("选择应用",(a,b)->{
+                    Uri fileUri=Uri.parse("content://"+AUTH+"/"+id);
+                    Intent send=new Intent(Intent.ACTION_SEND).setType(types.get(ext)).putExtra(Intent.EXTRA_STREAM,fileUri)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    send.setClipData(ClipData.newUri(getContentResolver(),"资料",fileUri));shareOut(send);
+                }).show());
             TextView open=line(box,"打开 "+ext.toUpperCase(Locale.ROOT)+"   ›",16,Color.WHITE,true);card(open,0xff126052);
             open.setOnClickListener(v->{
                 Uri uri=Uri.parse("content://"+AUTH+"/"+id);
