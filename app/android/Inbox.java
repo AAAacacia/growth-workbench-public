@@ -82,15 +82,22 @@ public class Inbox extends Activity {
         });
         line(box,"‹  返回工作台",15,0xff086754,true).setOnClickListener(v->finish());
         line(box,"随手收集",27,0xff132e46,true);
-        line(box,"资料保存在本机 · 点开可选 AI 读资料。",14,0xff506579,false);
-        TextView pick=line(box,"＋  导入文件     ·     每份最多 32 MB",16,Color.WHITE,true);
+        line(box,"自动分类  ·  单份 ≤ 32 MB  ·  本机保存",14,0xff506579,false);
+        LinearLayout actions=new LinearLayout(this);box.addView(actions);
+        TextView pick=line(actions,"＋  导入文件",15,Color.WHITE,true);
         card(pick,0xff126052);
         pick.setOnClickListener(v->{try{
             startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)
                 .putExtra(Intent.EXTRA_MIME_TYPES,types.values().toArray(new String[0])),7);
         }catch(ActivityNotFoundException e){tip("未找到文件选择器");}});
-        TextView locate=line(box,"按 AI 回复找资料     ›",15,0xff174f69,true);
+        TextView locate=line(actions,"按 AI 回复找资料",14,0xff174f69,true);
         card(locate,0xffe1eef5);locate.setOnClickListener(v->pasteRequest());
+        for(TextView action:new TextView[]{pick,locate}){
+            LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)action.getLayoutParams();
+            lp.width=0;lp.weight=1;lp.bottomMargin=dp(14);
+            action.setGravity(Gravity.CENTER);action.setPadding(dp(4),dp(8),dp(4),dp(8));
+        }
+        ((LinearLayout.LayoutParams)pick.getLayoutParams()).rightMargin=dp(10);
         tools(box);
         list=new LinearLayout(this);list.setOrientation(1);box.addView(list);refresh();
         String id=in.getStringExtra("item");
@@ -104,10 +111,13 @@ public class Inbox extends Activity {
     private void tools(LinearLayout box){
         EditText search=new EditText(this);search.setSingleLine();search.setHint("搜标题、原文件名或正文");
         search.setTextSize(16);search.setPadding(dp(12),dp(12),dp(12),dp(12));
+        GradientDrawable surface=new GradientDrawable();surface.setColor(Color.WHITE);surface.setCornerRadius(dp(14));
+        search.setBackground(surface);search.setTextColor(0xff132e46);search.setHintTextColor(0xff5c7182);
         box.addView(search);
+        ((LinearLayout.LayoutParams)search.getLayoutParams()).bottomMargin=dp(10);
         LinearLayout filters=new LinearLayout(this);box.addView(filters);
-        for(String name:new String[]{"全部","作业","通知","课件","其他"}){
-            TextView v=new TextView(this);v.setText(name);v.setTextSize(14);
+        for(String name:new String[]{"全部","有时限","作业","通知","课件","其他"}){
+            TextView v=new TextView(this);v.setText(name);v.setTextSize(13);
             filters.addView(v,new LinearLayout.LayoutParams(0,dp(44),1));
             v.setOnClickListener(w->{
                 category=name;
@@ -135,6 +145,7 @@ public class Inbox extends Activity {
     static String group(JSONObject o){
         return StudyIndex.category(o.optString("name")+" "+o.optString("original"),body(o));
     }
+    private final Map<String,String> deadlines=new HashMap<>();
     private void drawList(){
         if(list==null)return;
         list.removeAllViews();
@@ -144,7 +155,8 @@ public class Inbox extends Activity {
         for(Map.Entry<String,JSONObject> entry:cache.entrySet()){
             String id=entry.getKey();JSONObject item=entry.getValue();
             String kind=group(item);
-            if(!category.equals("全部")&&!category.equals(kind))continue;
+            String deadline=deadlines.getOrDefault(id,"");
+            if(category.equals("有时限")?deadline.isEmpty():!category.equals("全部")&&!category.equals(kind))continue;
             String name=item.optString("name"),text=body(item);
             String hit=query.isEmpty()?"":StudyIndex.match(name+" "+item.optString("original")+" "+item.optString("kind")+" "+item.optString("abstract")+" "+item.optString("suggestion")+" "+item.optString("evidence")+" "+text,query);
             if(hit==null)continue;
@@ -152,11 +164,21 @@ public class Inbox extends Activity {
             count++;
             String date=Instant.ofEpochMilli(item.optLong("time")).atZone(ZoneId.systemDefault()).toLocalDate().toString();
             String hint=query.isEmpty()?(item.has("abstract")?"AI · "+item.optString("abstract"):StudyIndex.hint(text)):hit;
-            String meta=kind+"   ·   "+item.optString("kind")+"   ·   "+date;
+            String meta=kind+"   ·   "+item.optString("kind")+"   ·   "+date+" 收集";
             android.text.SpannableStringBuilder content=new android.text.SpannableStringBuilder(meta);
             content.setSpan(new android.text.style.ForegroundColorSpan(0xff116955),0,meta.length(),33);
             content.setSpan(new android.text.style.RelativeSizeSpan(.82f),0,meta.length(),33);
-            content.append("\n").append(name);
+            String label=name;
+            if(!deadline.isEmpty()&&query.isEmpty()&&name.codePointCount(0,name.length())>20)
+                label=name.substring(0,name.offsetByCodePoints(0,20))+"…";
+            content.append("\n").append(label);
+            if(!deadline.isEmpty()&&query.isEmpty()){
+                int start=content.length();
+                content.append("\n").append("时间线索  ·  ").append(deadline);
+                content.setSpan(new android.text.style.ForegroundColorSpan(0xff94520a),start,content.length(),33);
+                content.setSpan(new android.text.style.RelativeSizeSpan(.9f),start,content.length(),33);
+                if(!item.has("abstract"))hint="";
+            }
             if(!hint.isEmpty()){
                 int start=content.length();content.append("\n").append(hint);
                 content.setSpan(new android.text.style.ForegroundColorSpan(0xff536680),start,content.length(),33);
@@ -171,9 +193,9 @@ public class Inbox extends Activity {
     }
     void refresh(){
         if(list==null)return;
-        cache.clear();
+        cache.clear();deadlines.clear();
         for(String id:records(this).getAll().keySet()){
-            JSONObject o=get(this,id);if(o!=null)cache.put(id,o);
+            JSONObject o=get(this,id);if(o!=null){cache.put(id,o);deadlines.put(id,StudyIndex.deadlineLine(sourceForDate(o)));}
         }
         List<String> keys=new ArrayList<>(cache.keySet());
         keys.sort((a,b)->Long.compare(cache.get(b).optLong("time"),cache.get(a).optLong("time")));
@@ -353,6 +375,44 @@ public class Inbox extends Activity {
             }
             if(count==0)throw new IOException();
         }
+    }
+    private void plan(String id,JSONObject item,AlertDialog parent){
+        LocalDate today=LocalDate.now();
+        String source=sourceForDate(item),quote=StudyIndex.deadlineLine(source);
+        LocalDate suggested=StudyIndex.proposal(source,today);
+        LocalDate[] selected={suggested==null?today:suggested};
+        LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(16),dp(8),dp(16),dp(12));
+        EditText title=new EditText(this);title.setSingleLine(true);title.setHint("写一件要做的事");
+        title.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(240)});
+        title.setText(item.optString("suggestion",item.optString("name")));box.addView(title);
+        if(!quote.isEmpty())line(box,quote,14,0xff885018,false).setMaxLines(5);
+        line(box,suggested==null?"默认今天，可修改计划日。":"从原文推测日期，请核对后再添加。",14,0xff4b6170,false);
+        TextView date=line(box,"",16,0xff105c50,true);card(date,0xffdef4ee);
+        Runnable update=()->date.setText("计划日    "+selected[0]+"     更改  ›");update.run();
+        date.setOnClickListener(v->{
+            LocalDate current=selected[0];
+            DatePickerDialog picker=new DatePickerDialog(this,(p,y,m,d)->{selected[0]=LocalDate.of(y,m+1,d);update.run();},
+                current.getYear(),current.getMonthValue()-1,current.getDayOfMonth());
+            picker.getDatePicker().setMinDate(LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli());
+            picker.show();
+        });
+        line(box,"关联原资料 · 不设具体时刻或闹钟",13,0xff526477,false);
+        ScrollView scroll=new ScrollView(this);scroll.addView(box);
+        AlertDialog d=new AlertDialog.Builder(this).setTitle("添加本地待办").setView(scroll)
+            .setNegativeButton("取消",null).setPositiveButton("添加",null).show();
+        d.getButton(-1).setOnClickListener(v->{
+            String value=title.getText().toString().trim();
+            if(value.isEmpty()){title.setError("请填写待办");return;}
+            if(selected[0].isBefore(LocalDate.now())){tip("请选择今天或以后");return;}
+            d.dismiss();parent.dismiss();
+            startActivity(new Intent(this,TodayWidget.Action.class).putExtra("user","").putExtra("url",MainActivity.LOCAL)
+                .putExtra("day",LocalDate.now().toString()).putExtra("planDay",selected[0].toString())
+                .putExtra("inbox",id).putExtra("taskName",value));
+        });
+    }
+    static String sourceForDate(JSONObject item){
+        String raw=body(item);
+        return StudyIndex.deadlineLine(raw).isEmpty()?item.optString("name"):raw;
     }
     void task(String id,String name){
         startActivity(new Intent(this,TodayWidget.Action.class).putExtra("user","").putExtra("url",MainActivity.LOCAL)
@@ -629,6 +689,9 @@ public class Inbox extends Activity {
                     File f=file(this,id);if(f.exists()&&!f.delete()){tip("删除失败");return;}
                     synchronized(Inbox.class){records(this).edit().remove(id).apply();}refresh();
                 }).show()).show();
+        TextView schedule=line(box,"选日期转待办    ›",16,0xff105c50,true);card(schedule,0xffdef4ee);
+        box.removeView(schedule);box.addView(schedule,1);
+        schedule.setOnClickListener(v->plan(id,o,parent));
         ai.setOnClickListener(v->analyze(id,o,parent));
         if(clear!=null)clear.setOnClickListener(v->new AlertDialog.Builder(this).setMessage("清除本机摘要、线索和建议？保留原资料和已有任务。")
             .setNegativeButton("取消",null).setPositiveButton("清除",(d,i)->{

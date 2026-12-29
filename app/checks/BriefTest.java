@@ -26,6 +26,15 @@ public class BriefTest {
         check(StudyIndex.resolve(keys,101).get(code)==null);
         keys.clear();
         check(StudyIndex.resolve(keys,101).get(code)==null);
+        java.time.LocalDate day=java.time.LocalDate.of(2026,12,15);
+        check(day.plusDays(2).equals(StudyIndex.proposal("请在12月17日前提交报告",day)));
+        check(day.plusDays(17).equals(StudyIndex.proposal("截止 2027-01-01 18:00",day)));
+        check(day.equals(StudyIndex.proposal("2026年12月15日提交",day)));
+        for(String s:new String[]{"截止日期 2026-02-30","明天提交","2026-12-01 截止","12月17日报名，12月21日截止","1月1日上交","第 2 章","明天提交，截止12月17日"})
+            check(StudyIndex.proposal(s,day)==null);
+        check(!StudyIndex.deadlineLine("请于下周一提交").isEmpty());
+        check(StudyIndex.deadlineLine("复习第 3 章").isEmpty());
+        System.out.println("PASS dates, ambiguity, expired, relative, new year");
         System.out.println("PASS numbered preview, opt-in, dedup, invalid IDs, expiry, collision, revoke");
     }
 }

@@ -16,8 +16,10 @@ async function widgetUpdate(input){
    matches[0].done=true
    for(const s of matches[0].steps||[])s.done=true
   }else {
-   if(input.inbox&&rows.some(t=>t.inbox===input.inbox&&t.day===day&&!t.done))throw Error('scheduled')
-   rows.unshift({id,day,task:title,...(input.inbox?{inbox:input.inbox}:{}),done:false,steps:[],hour:'',goal:'',group:'',memo:'',shortcut:''})
+   const planned=input.inbox&&input.planDay!=null?input.planDay:day
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(planned)||planned<today||!Number.isFinite(Date.parse(planned))||new Date(planned).toISOString().slice(0,10)!==planned)throw Error('expired')
+   if(input.inbox&&rows.some(t=>t.inbox===input.inbox&&t.day===planned&&!t.done))throw Error('scheduled')
+   rows.unshift({id,day:planned,task:title,...(input.inbox?{inbox:input.inbox}:{}),done:false,steps:[],hour:'',goal:'',group:'',memo:'',shortcut:''})
   }
   localStorage.setItem(key,JSON.stringify(rows))
   if(live){

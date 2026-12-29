@@ -76,7 +76,35 @@ final class StudyIndex {
         int a=Math.max(0,m.start()-32),b=Math.min(text.length(),m.end()+64);
         return (a==0?"":"…")+text.substring(a,b)+(b==text.length()?"":"…");
     }
-    // Quote source fragments, never manufacture calendar dates from relative wording.
+    // Only propose a date when one complete calendar date is tied to an action.
+    private static final Pattern ACTION=Pattern.compile("截止|截至|最迟|限时|提交|上交|交作业|缴交|报名|deadline",Pattern.CASE_INSENSITIVE);
+    private static final Pattern DATE=Pattern.compile("(?<![0-9])(?:(20[0-9]{2})[-./年])?([0-9]{1,2})(月|[-./])([0-9]{1,2})(?![0-9])日?");
+    private static final Pattern RELATIVE=Pattern.compile("今天|明天|后天|今晚|明晚|(?:周|星期)[一二三四五六日天]");
+    static String deadlineLine(String raw){
+        for(String s:raw.split("[。！？；\\r\\n]")){
+            Matcher m=ACTION.matcher(s);
+            if(!m.find())continue;
+            if(!DATE.matcher(s).find()&&!RELATIVE.matcher(s).find()&&!s.matches("(?i).*(截止|截至|最迟|限时|deadline).*"))continue;
+            int from=Math.max(0,m.start()-36),to=Math.min(s.length(),m.end()+60);
+            return clean(s.substring(from,to));
+        }
+        return "";
+    }
+    static java.time.LocalDate proposal(String raw,java.time.LocalDate today){
+        String line=deadlineLine(raw);
+        if(line.isEmpty()||RELATIVE.matcher(raw).find())return null;
+        Matcher all=DATE.matcher(raw),m=DATE.matcher(line);
+        if(!m.find()||!all.find()||all.find())return null;
+        boolean partial=m.group(1)==null;
+        if(partial&&!"月".equals(m.group(3)))return null;
+        try{
+            java.time.LocalDate day=java.time.LocalDate.of(partial?today.getYear():Integer.parseInt(m.group(1)),
+                Integer.parseInt(m.group(2)),Integer.parseInt(m.group(4)));
+            return day.isBefore(today)||day.isAfter(today.plusDays(partial?180:730))?null:day;
+        }catch(java.time.DateTimeException invalid){return null;}
+    }
+
+    // Quote source fragments without converting relative dates.
     static String signals(String source){
         String text=clean(source);
         Pattern date=Pattern.compile("截止|截至|最迟|限时|deadline|(?:本周|下周|周|星期)[一二三四五六日天]|今天|明天|后天|[0-9]{1,2}月[0-9]{1,2}日|[0-9]{4}[-/.][0-9]{1,2}[-/.][0-9]{1,2}|[0-9]{1,2}[:：][0-9]{2}",Pattern.CASE_INSENSITIVE);

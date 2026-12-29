@@ -132,6 +132,7 @@ public class TodayWidget extends AppWidgetProvider {
                 JSONObject args=new JSONObject().put("title",title).put("user",user)
                     .put("id",java.util.UUID.randomUUID().toString()).put("day",getIntent().getStringExtra("day"));
                 if(getIntent().hasExtra("inbox"))args.put("inbox",getIntent().getStringExtra("inbox"));
+                if(getIntent().hasExtra("inbox")&&getIntent().hasExtra("planDay"))args.put("planDay",getIntent().getStringExtra("planDay"));
                 if(getIntent().hasExtra("row"))args.put("row",new JSONArray(getIntent().getStringExtra("row")));
                 String code=new java.util.Scanner(in,"UTF-8").useDelimiter("\\A").next();
                 String token="w"+java.util.UUID.randomUUID().toString().replace("-","");
@@ -149,8 +150,8 @@ public class TodayWidget extends AppWidgetProvider {
                     JSONArray rows=Reminder.sorted(new JSONArray(raw));
                     show(this,user.isEmpty()?0:1,rows,user);
                     try{Reminder.today(this,user.isEmpty()?0:1,rows,user);}catch(Exception ignored){}
-                    end(getIntent().hasExtra("row")?"已完成":"已添加到今天");
-                }catch(Exception e){end(raw.contains("scheduled")?"这份资料已安排在今天，保留原任务":raw.contains("expired")?"日期已变化，请点标题刷新":raw.contains("changed")?"任务已变化或同名，请打开工作台核对":"请检查登录、网络或未保存的编辑，刷新后核对");}
+                    end(getIntent().hasExtra("row")?"已完成":getIntent().hasExtra("planDay")?"已安排到 "+getIntent().getStringExtra("planDay"):"已添加到今天");
+                }catch(Exception e){end(raw.contains("scheduled")?"这份资料已安排在所选日期，保留原任务":raw.contains("expired")?"日期已变化，请点标题刷新":raw.contains("changed")?"任务已变化或同名，请打开工作台核对":"请检查登录、网络或未保存的编辑，刷新后核对");}
             });
         }
         @Override protected void onDestroy(){
