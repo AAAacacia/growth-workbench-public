@@ -78,6 +78,7 @@ public class TodayWidget extends AppWidgetProvider {
             user=getIntent().getStringExtra("user");url=getIntent().getStringExtra("url");
             if(saved!=null||user==null||url==null){finish();return;}
             if(getIntent().hasExtra("row")){run("");return;}
+            if(getIntent().hasExtra("inbox")){run(getIntent().getStringExtra("taskName"));return;}
             EditText field=new EditText(this);
             field.setSingleLine(true);field.setHint("写一件今天要做的事");
             field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(240)});
@@ -130,6 +131,7 @@ public class TodayWidget extends AppWidgetProvider {
             try(InputStream in=getAssets().open("widget.js")){
                 JSONObject args=new JSONObject().put("title",title).put("user",user)
                     .put("id",java.util.UUID.randomUUID().toString()).put("day",getIntent().getStringExtra("day"));
+                if(getIntent().hasExtra("inbox"))args.put("inbox",getIntent().getStringExtra("inbox"));
                 if(getIntent().hasExtra("row"))args.put("row",new JSONArray(getIntent().getStringExtra("row")));
                 String code=new java.util.Scanner(in,"UTF-8").useDelimiter("\\A").next();
                 String token="w"+java.util.UUID.randomUUID().toString().replace("-","");

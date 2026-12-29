@@ -355,6 +355,9 @@ function decorate(){
  rows.forEach((row,i)=>{
    const t=tasks[i],tools=add(row,'div');tools.className='tools'
    let more
+   if(/^[0-9a-f-]{36}$/.test(t.inbox||'')){
+    add(tools,'button','查看资料').onclick=()=>location.href='growth-inbox://item/'+t.inbox
+   }
    const urls=links(t.shortcut)
    urls.forEach((url,index)=>{
      if(index===1){more=add(tools,'details');add(more,'summary','更多 '+(urls.length-1))}

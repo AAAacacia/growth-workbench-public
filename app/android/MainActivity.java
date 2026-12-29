@@ -188,6 +188,7 @@ public class MainActivity extends Activity {
         box.addView(new View(this),1,dp(30));
         box.addView(action(mode==0?"切换到云端":"切换到本地",0xffd6f3eb,0xff10594c,()->{d.dismiss();choose(1-mode);}));
         box.addView(action("使用手册",0xfff6f7fc,0xff354083,()->{d.dismiss();manual();}));
+        box.addView(action("随手收集    ·    本机资料",0xffe7f4f0,0xff125c51,()->{d.dismiss();startActivity(new Intent(this,Inbox.class).setAction("inbox"));}));
         box.addView(action("任务互传",0xfff6f7fc,0xff125c51,()->{d.dismiss();exchangeTasks();}));
         box.addView(action("更多   ·   备份与设置",0xfff6f7fc,0xff354083,()->{d.dismiss();menu();}));
         d.setContentView(scroll);d.show();
@@ -268,6 +269,10 @@ public class MainActivity extends Activity {
             }
             @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest req){
                 String url=req.getUrl().toString();
+                if(local&&req.isForMainFrame()&&req.hasGesture()&&url.startsWith("growth-inbox://item/")){
+                    startActivity(new Intent(MainActivity.this,Inbox.class).setAction("inbox").putExtra("item",req.getUrl().getLastPathSegment()));
+                    return true;
+                }
                 if(allowed(url))return false;
                 if(req.isForMainFrame()&&req.hasGesture()&&(url.startsWith("https://")||url.startsWith("http://"))
                     &&req.getUrl().getUserInfo()==null&&req.getUrl().getHost()!=null){
@@ -454,7 +459,7 @@ public class MainActivity extends Activity {
         }));
     }
     private void menu(){
-        new AlertDialog.Builder(this).setTitle("成长工作台  3.2.2").setItems(new String[]{"刷新当前页面","备份、恢复与回收站","使用手册","系统日历提醒","基础指引","检查更新","前往 GitHub 下载","配置云端地址","进阶指引"},(d,i)->{
+        new AlertDialog.Builder(this).setTitle("成长工作台  3.2.3").setItems(new String[]{"刷新当前页面","备份、恢复与回收站","使用手册","系统日历提醒","基础指引","检查更新","前往 GitHub 下载","配置云端地址","进阶指引"},(d,i)->{
             if(i==5)checkUpdate();
             if(i==6)downloads();
             if(i==7)configure();

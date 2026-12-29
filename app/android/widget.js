@@ -15,7 +15,10 @@ async function widgetUpdate(input){
    if(matches.length!==1||!row[2])throw Error('changed')
    matches[0].done=true
    for(const s of matches[0].steps||[])s.done=true
-  }else rows.unshift({id,day,task:title,done:false,steps:[],hour:'',goal:'',group:'',memo:'',shortcut:''})
+  }else {
+   if(input.inbox&&rows.some(t=>t.inbox===input.inbox&&t.day===day&&!t.done))throw Error('changed')
+   rows.unshift({id,day,task:title,...(input.inbox?{inbox:input.inbox}:{}),done:false,steps:[],hour:'',goal:'',group:'',memo:'',shortcut:''})
+  }
   localStorage.setItem(key,JSON.stringify(rows))
   if(live){
    if(row){const t=tasks.find(x=>x.id===row[2]);t.done=true;for(const s of t.steps||[])s.done=true}

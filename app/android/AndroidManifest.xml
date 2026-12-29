@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.aaaacacia.growthworkbench" android:versionCode="23" android:versionName="3.2.2">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.aaaacacia.growthworkbench" android:versionCode="24" android:versionName="3.2.3">
  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
  <uses-permission android:name="android.permission.READ_CALENDAR"/>
  <uses-permission android:name="android.permission.WRITE_CALENDAR"/>
@@ -7,6 +7,19 @@
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.INTERNET"/>
  <application android:label="成长工作台" android:allowBackup="false" android:icon="@drawable/icon" android:networkSecurityConfig="@xml/network" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+  <activity android:name=".Inbox" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden"/>
+  <activity android:name=".Inbox$Share" android:label="成长工作台 · 随手收集" android:exported="true" android:excludeFromRecents="true" android:configChanges="orientation|screenSize|keyboardHidden" android:theme="@android:style/Theme.Translucent.NoTitleBar">
+   <intent-filter>
+    <action android:name="android.intent.action.SEND"/>
+    <category android:name="android.intent.category.DEFAULT"/>
+    <data android:mimeType="text/plain"/>
+    <data android:mimeType="image/*"/>
+    <data android:mimeType="application/pdf"/>
+    <data android:mimeType="application/msword"/>
+    <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document"/>
+   </intent-filter>
+  </activity>
+  <provider android:name=".Inbox$Reader" android:authorities="com.aaaacacia.growthworkbench.inbox" android:exported="false" android:grantUriPermissions="true"/>
   <activity android:name=".TodayWidget$Action" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:taskAffinity="com.aaaacacia.growthworkbench.widget" android:excludeFromRecents="true" android:configChanges="orientation|screenSize|keyboardHidden"/>
   <receiver android:name=".TodayWidget" android:label="今日待办" android:exported="false">
    <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
