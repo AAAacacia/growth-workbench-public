@@ -56,9 +56,10 @@ public class Inbox extends Activity {
         getWindow().setStatusBarColor(0xff132e46);
         Intent in=getIntent();
         migrate();
-        if(Intent.ACTION_SEND.equals(in.getAction())){
+        if(Intent.ACTION_SEND.equals(in.getAction())||Intent.ACTION_SEND_MULTIPLE.equals(in.getAction())){
             if(saved!=null){finish();return;}
             importing=true;
+            if(Intent.ACTION_SEND_MULTIPLE.equals(in.getAction())){importMany(in);return;}
             try{
                 Uri stream=in.getParcelableExtra(Intent.EXTRA_STREAM);
                 ClipData clip=in.getClipData();
@@ -84,10 +85,10 @@ public class Inbox extends Activity {
         line(box,"随手收集",27,0xff132e46,true);
         line(box,"自动分类  ·  单份 ≤ 32 MB  ·  本机保存",14,0xff506579,false);
         LinearLayout actions=new LinearLayout(this);box.addView(actions);
-        TextView pick=line(actions,"＋  导入文件",15,Color.WHITE,true);
+        TextView pick=line(actions,"＋ 导入 · 可多选",15,Color.WHITE,true);
         card(pick,0xff126052);
         pick.setOnClickListener(v->{try{
-            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)
+            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true)
                 .putExtra(Intent.EXTRA_MIME_TYPES,types.values().toArray(new String[0])),7);
         }catch(ActivityNotFoundException e){tip("未找到文件选择器");}});
         TextView locate=line(actions,"按 AI 回复找资料",14,0xff174f69,true);
@@ -187,7 +188,7 @@ public class Inbox extends Activity {
             TextView v=line(list,"",16,0xff132e46,true);v.setText(content);v.setMaxLines(5);v.setEllipsize(android.text.TextUtils.TruncateAt.END);
             card(v,Color.WHITE);v.setOnClickListener(w->detail(id));
         }
-        heading.setText((query.isEmpty()?"最近收集":"找到资料")+"   ·   "+count+(count>0?"      分享清单  ›":""));
+        heading.setText((query.isEmpty()?"最近收集":"找到资料")+"   ·   "+count+(count>0?"      选发资料  ›":""));
         if(count>0){heading.setMinHeight((int)(48*getResources().getDisplayMetrics().density));heading.setOnClickListener(v->selectBrief(visible));}
         if(count==0)line(list,cache.isEmpty()?"在浏览器里点「分享 → 成长工作台」，收藏第一篇文章。":"没有匹配项，试试切到「全部」或减少关键词。",16,0xff132e46,false);
     }
@@ -262,7 +263,7 @@ public class Inbox extends Activity {
     }
     @Override protected void onActivityResult(int code,int result,Intent in){
         super.onActivityResult(code,result,in);
-        if(code==7&&result==RESULT_OK&&in!=null)receive(in.getData(),"",null);
+        if(code==7&&result==RESULT_OK&&in!=null)importMany(in);
     }
     void fail(){tip("无法读取这份资料。请尝试从文件管理器导入 PDF、Word、TXT 或常见图片，单份不超过 32 MB。");if(importing)finish();}
     void receive(Uri uri,String text,String subject){
@@ -280,31 +281,115 @@ public class Inbox extends Activity {
             }
             preview(null,text,subject==null||subject.trim().isEmpty()?text.split("\n",2)[0]:subject,"","",0);return;
         }
-        if(!"content".equals(uri.getScheme())||AUTH.equals(uri.getAuthority())
-            ||checkUriPermission(uri,android.os.Process.myPid(),android.os.Process.myUid(),Intent.FLAG_GRANT_READ_URI_PERMISSION)!=0){fail();return;}
-        new Thread(()->{
+        worker.execute(()->{
             try{
-                String name="";long size=-1;
-                try(Cursor cur=getContentResolver().query(uri,new String[]{"_display_name","_size"},null,null,null)){
-                    if(cur!=null&&cur.moveToFirst()){
-                        name=cur.getString(0);if(!cur.isNull(1))size=cur.getLong(1);
-                    }
-                }
-                if(size>LIMIT)throw new IOException();
-                String mime=getContentResolver().getType(uri);
-                if(name==null)name="";
-                name=name.replaceAll("[\\p{Cntrl}/\\\\\u202a-\u202e\u2066-\u2069]","").trim();
-                String ext=name.substring(name.lastIndexOf('.')+1).toLowerCase(Locale.ROOT);
-                if(!types.containsKey(ext)||!types.get(ext).equals(mime)){
-                    if(types.containsValue(mime)){
-                        for(String e:types.keySet())if(types.get(e).equals(mime)){ext=e;break;}
-                    }else if(!types.containsKey(ext)||mime!=null&&!mime.equals("application/octet-stream"))throw new IOException();
-                }
-                final String suffix=ext,original=name.isEmpty()?"文件."+ext:name;
-                final long bytes=size;
-                runOnUiThread(()->preview(uri,text,original,suffix,original,bytes));
+                Incoming f=inspect(uri);
+                runOnUiThread(()->preview(uri,text,f.name,f.ext,f.name,f.size));
             }catch(Exception e){runOnUiThread(this::fail);}
-        }).start();
+        });
+    }
+    static class Incoming {
+        final Uri uri;final String name,ext;final long size;
+        Incoming(Uri u,String n,String e,long s){uri=u;name=n;ext=e;size=s;}
+    }
+    void importMany(Intent in){
+        try{
+            LinkedHashSet<Uri> uris=new LinkedHashSet<>();
+            if(Intent.ACTION_SEND_MULTIPLE.equals(in.getAction())){
+                ArrayList<Uri> streams=in.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+                if(streams!=null)uris.addAll(streams);
+            }
+            ClipData clip=in.getClipData();
+            if(uris.isEmpty()&&clip!=null)for(int i=0;i<clip.getItemCount();i++)uris.add(clip.getItemAt(i).getUri());
+            if(uris.isEmpty()&&in.getData()!=null)uris.add(in.getData());
+            if(uris.isEmpty()){fail();return;}
+            if(uris.size()>10){tip("一次最多 10 份，请分批选择");if(importing)finish();return;}
+            if(uris.size()==1){receive(uris.iterator().next(),"",null);return;}
+            AlertDialog progress=new AlertDialog.Builder(this).setTitle("正在核对 "+uris.size()+" 份文件")
+                .setNegativeButton("取消",(d,i)->{if(importing)finish();}).setOnCancelListener(d->{if(importing)finish();}).show();
+            worker.execute(()->{
+                ArrayList<Incoming> files=new ArrayList<>();
+                for(Uri uri:uris)try{files.add(inspect(uri));}catch(Exception ignored){}
+                runOnUiThread(()->{
+                    if(isDestroyed()||isFinishing()||!progress.isShowing())return;
+                    progress.dismiss();
+                    if(files.isEmpty()){fail();return;}
+                    chooseFiles(files,uris.size()-files.size());
+                });
+            });
+        }catch(Exception invalid){fail();}
+    }
+    void chooseFiles(ArrayList<Incoming> files,int skipped){
+        String[] labels=new String[files.size()];
+        boolean[] chosen=new boolean[files.size()];Arrays.fill(chosen,true);
+        for(int i=0;i<files.size();i++){
+            Incoming f=files.get(i);
+            labels[i]=f.name+"\n"+f.ext.toUpperCase(Locale.ROOT)+" · "+(f.size<0?"大小未知":android.text.format.Formatter.formatFileSize(this,f.size));
+        }
+        AlertDialog d=new AlertDialog.Builder(this).setTitle("导入本机 · "+files.size()+" 份"+(skipped>0?"\n跳过 "+skipped+" 份超限、不支持或不可读文件":""))
+            .setMultiChoiceItems(labels,chosen,(a,i,on)->chosen[i]=on)
+            .setNegativeButton("取消",(a,i)->{if(importing)finish();})
+            .setOnCancelListener(a->{if(importing)finish();}).setPositiveButton("保存所选",null).show();
+        d.getButton(-1).setOnClickListener(v->{
+            ArrayList<Incoming> selected=new ArrayList<>();
+            selected.addAll(StudyIndex.selected(files,chosen));
+            if(selected.isEmpty()){tip("请至少选择一份");return;}
+            d.dismiss();
+            AlertDialog p=new AlertDialog.Builder(this).setTitle("正在保存").setMessage("只存本机，重复文件将跳过").setCancelable(false).show();
+            worker.execute(()->{
+                int saved=0,duplicates=0;
+                ArrayList<String> failed=new ArrayList<>();
+                for(Incoming f:selected){
+                    String id=UUID.randomUUID().toString();File target=file(this,id);
+                    try{
+                        copy(f.uri,target);
+                        JSONObject item=new JSONObject().put("name",f.name).put("original",f.name).put("ext",f.ext)
+                            .put("kind",f.ext.toUpperCase(Locale.ROOT)).put("text","").put("time",System.currentTimeMillis());
+                        index(id,item);
+                        if(existing(item)!=null){target.delete();duplicates++;}
+                        else{
+                            if(!records(this).edit().putString(id,item.toString()).commit()){
+                                records(this).edit().remove(id).apply();throw new IOException();
+                            }
+                            saved++;
+                        }
+                    }catch(Exception error){target.delete();failed.add(f.name);}
+                    int done=saved+duplicates+failed.size();
+                    runOnUiThread(()->{if(!isDestroyed())p.setTitle("正在保存 "+done+" / "+selected.size());});
+                }
+                String report="新增 "+saved+" · 重复 "+duplicates+" · 失败 "+failed.size()+(failed.isEmpty()?"":"\n未保存：\n"+String.join("\n",failed));
+                runOnUiThread(()->{
+                    if(isDestroyed()||isFinishing())return;
+                    p.dismiss();refresh();
+                    new AlertDialog.Builder(this).setTitle("导入完成").setMessage(report)
+                        .setPositiveButton("查看资料",(a,i)->{if(importing)startActivity(new Intent(this,Inbox.class).setAction("inbox"));})
+                        .setOnDismissListener(a->{if(importing)finish();}).show();
+                });
+            });
+        });
+    }
+    Incoming inspect(Uri uri)throws Exception{
+        if(!"content".equals(uri.getScheme())||AUTH.equals(uri.getAuthority())
+            ||checkUriPermission(uri,android.os.Process.myPid(),android.os.Process.myUid(),Intent.FLAG_GRANT_READ_URI_PERMISSION)!=0)throw new IOException();
+        String name="";long size=-1;
+        try(Cursor cur=getContentResolver().query(uri,new String[]{"_display_name","_size"},null,null,null)){
+            if(cur!=null&&cur.moveToFirst()){
+                name=cur.getString(0);if(!cur.isNull(1))size=cur.getLong(1);
+            }
+        }
+        if(size>LIMIT)throw new IOException();
+        String mime=getContentResolver().getType(uri);
+        if(name==null)name="";
+        name=name.replaceAll("[\\p{Cntrl}/\\\\\u202a-\u202e\u2066-\u2069]","").trim();
+        String ext=name.substring(name.lastIndexOf('.')+1).toLowerCase(Locale.ROOT);
+        if(!types.containsKey(ext)||!types.get(ext).equals(mime)){
+            if(types.containsValue(mime)){
+                for(String e:types.keySet())if(types.get(e).equals(mime)){ext=e;break;}
+            }else if(!types.containsKey(ext)||mime!=null&&!mime.equals("application/octet-stream"))throw new IOException();
+        }
+        final String suffix=ext,original=name.isEmpty()?"文件."+ext:name;
+        if(size==0)throw new IOException();
+        return new Incoming(uri,original,suffix,size);
     }
     static List<String> links(String text){
         ArrayList<String> result=new ArrayList<>();
@@ -575,11 +660,12 @@ public class Inbox extends Activity {
         boolean[] checked=new boolean[labels.length];
         for(int i=0;i<labels.length;i++){
             JSONObject item=cache.get(ids.get(i));
-            labels[i]=item.optString("name")+(item.optString("abstract").trim().isEmpty()?" · 仅标题":" · 有摘要");
+            labels[i]=item.optString("kind")+" · "+item.optString("name")+(item.optString("abstract").trim().isEmpty()?" · 仅标题":" · 有摘要");
         }
-        AlertDialog d=new AlertDialog.Builder(this).setTitle("选择资料 · 最多 10 项")
+        AlertDialog d=new AlertDialog.Builder(this).setTitle("选发资料 · 最多 10 项")
             .setMultiChoiceItems(labels,checked,(dialog,i,on)->checked[i]=on)
-            .setNegativeButton("取消",null).setPositiveButton("预览",null).show();
+            .setNegativeButton("取消",null).setNeutralButton("发原件",null).setPositiveButton("预览清单",null).show();
+        d.getButton(-3).setOnClickListener(v->originals(ids,checked,d));
         d.getButton(-1).setOnClickListener(v->{
             ArrayList<String[]> rows=new ArrayList<>();
             ArrayList<String> selected=new ArrayList<>();
@@ -612,9 +698,48 @@ public class Inbox extends Activity {
                     ((ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("资料清单",preview.getText().toString()));d.dismiss();
                 }).setPositiveButton("选择应用",(a,b)->{
                     if(ask.isChecked())rememberBrief(batch,selected);
-                    shareOut(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,preview.getText().toString()));d.dismiss();
+                    textDestination(preview.getText().toString());d.dismiss();
                 }).show();
         });
+    }
+    void textDestination(String text){
+        String[] sites={"https://chatgpt.com/","https://chat.deepseek.com/","https://www.doubao.com/chat/","https://www.lingguang.com/"};
+        new AlertDialog.Builder(this).setTitle("发送文字 · 不含文件")
+            .setItems(new String[]{"系统分享给应用","复制并打开 ChatGPT","复制并打开 DeepSeek","复制并打开豆包","复制并打开灵光"},(d,i)->{
+                if(i==0){shareOut(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text));return;}
+                ((ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("工作台文字",text));
+                try{
+                    startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(sites[i-1])).addCategory(Intent.CATEGORY_BROWSABLE));
+                    tip("已复制，请在对话框粘贴并自行发送");
+                }catch(ActivityNotFoundException e){tip("文字已复制，未找到浏览器");}
+            }).setNegativeButton("取消",null).show();
+    }
+    void originals(ArrayList<String> ids,boolean[] checked,AlertDialog parent){
+        ArrayList<Uri> uris=new ArrayList<>();ArrayList<String> labels=new ArrayList<>();
+        String mime=null;long total=0;
+        for(String id:StudyIndex.selected(ids,checked)){
+            JSONObject o=get(this,id);
+            String type=o==null?null:types.get(o.optString("ext"));
+            if(type==null||!file(this,id).isFile()){tip("仅勾选带原件的文件。文字和链接请用清单预览。");return;}
+            total+=file(this,id).length();
+            if(total>96L*1024*1024||uris.size()>=10){tip("一次最多 10 份、合计 96 MB，请分批发送");return;}
+            mime=StudyIndex.shareType(mime,type);
+            uris.add(Uri.parse("content://"+AUTH+"/"+id));
+            labels.add(o.optString("name")+" · "+o.optString("kind"));
+        }
+        if(uris.isEmpty()){tip("请先勾选文件");return;}
+        String format=mime;
+        new AlertDialog.Builder(this).setTitle("分享 "+uris.size()+" 份原件 · "+android.text.format.Formatter.formatFileSize(this,total))
+            .setMessage("接收方可保存完整文件及内部信息。请核对所选原件。\n\n"+String.join("\n",labels))
+            .setNegativeButton("返回",null).setPositiveButton("选择应用",(d,i)->{
+                Intent send=new Intent(uris.size()==1?Intent.ACTION_SEND:Intent.ACTION_SEND_MULTIPLE);
+                send.setType(format).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                if(uris.size()==1)send.putExtra(Intent.EXTRA_STREAM,uris.get(0));
+                else send.putParcelableArrayListExtra(Intent.EXTRA_STREAM,uris);
+                ClipData data=ClipData.newRawUri("资料",uris.get(0));
+                for(int n=1;n<uris.size();n++)data.addItem(new ClipData.Item(uris.get(n)));
+                send.setClipData(data);parent.dismiss();shareOut(send);
+            }).show();
     }
     void shareOut(Intent send){
         try{startActivity(Intent.createChooser(send,"分享给"));}
@@ -666,7 +791,7 @@ public class Inbox extends Activity {
                 new AlertDialog.Builder(this).setTitle("核对后分享").setMessage("可删去私人信息和链接参数，不会改动原文。")
                     .setView(draft).setNegativeButton("取消",null).setPositiveButton("选择应用",(a,b)->{
                         String value=draft.getText().toString().trim();
-                        if(!value.isEmpty())shareOut(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,value));
+                        if(!value.isEmpty())textDestination(value);
                     }).show();
             });
         }
@@ -707,7 +832,7 @@ public class Inbox extends Activity {
     }
     public static class Share extends Inbox {
         @Override public void onCreate(Bundle saved){
-            if(!Intent.ACTION_SEND.equals(getIntent().getAction()))setIntent(new Intent());
+            if(!Intent.ACTION_SEND.equals(getIntent().getAction())&&!Intent.ACTION_SEND_MULTIPLE.equals(getIntent().getAction()))setIntent(new Intent());
             super.onCreate(saved);
         }
     }

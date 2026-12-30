@@ -5,7 +5,21 @@ import java.util.*;
 // Run with StudyIndex.java on a desktop JDK. No accounts or real documents.
 public class BriefTest {
     static void check(boolean pass){if(!pass)throw new AssertionError();}
-    public static void main(String[] args){
+    public static void main(String[] args)throws Exception{
+        List<String> files=Arrays.asList("讲义.pdf","私人.txt","图.png");
+        check(StudyIndex.selected(files,new boolean[]{true,false,true}).equals(Arrays.asList("讲义.pdf","图.png")));
+        check(StudyIndex.selected(files,new boolean[3]).isEmpty());
+        check("image/*".equals(StudyIndex.shareType("image/jpeg","image/png")));
+        check("*/*".equals(StudyIndex.shareType("image/png","application/pdf")));
+        check("application/pdf".equals(StudyIndex.shareType(null,"application/pdf")));
+        java.io.File one=java.io.File.createTempFile("brief1",".txt"),two=java.io.File.createTempFile("brief2",".txt");
+        try{
+            for(java.io.File f:new java.io.File[]{one,two})java.nio.file.Files.write(f.toPath(),new byte[]{1,2,3});
+            check(StudyIndex.digest(one,"").equals(StudyIndex.digest(two,"")));
+            java.nio.file.Files.write(two.toPath(),new byte[]{1,2,4});
+            check(!StudyIndex.digest(one,"").equals(StudyIndex.digest(two,"")));
+        }finally{one.delete();two.delete();}
+        System.out.println("PASS selection, empty, mixed MIME, file fingerprints");
         List<String[]> rows=Arrays.asList(new String[]{"数学","练习 https://example.org/private","PDF"},
             new String[]{"通知\n调阅 WB-A1B2C3D4-1","周三提交","文字"});
         String brief=StudyIndex.reviewBrief(rows,false,"A1B2C3D4");

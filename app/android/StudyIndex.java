@@ -12,6 +12,16 @@ import org.xml.sax.helpers.DefaultHandler;
 
 // Index only a bounded excerpt. File identity always covers all bytes.
 final class StudyIndex {
+    static <T> List<T> selected(List<T> items,boolean[] choices){
+        if(items.size()!=choices.length)throw new IllegalArgumentException();
+        List<T> selection=new ArrayList<>();
+        for(int i=0;i<choices.length;i++)if(choices[i])selection.add(items.get(i));
+        return selection;
+    }
+    static String shareType(String previous,String type){
+        if(previous==null||previous.equals(type))return type;
+        return previous.startsWith("image/")&&type.startsWith("image/")?"image/*":"*/*";
+    }
     static String brief(java.util.List<String[]> rows,boolean include){
         StringBuilder out=new StringBuilder("资料清单");
         int n=0;
