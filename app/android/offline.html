@@ -203,14 +203,6 @@ function validDestination(s){
   return url.href
  }catch{return ''}
 }
-if(practice){
- const use=add(form.querySelector('details'),'button','使用心眼子练习场')
- use.type='button'
- use.onclick=()=>{
-   attach(practice)
-   if(!fields.task.value.trim())fields.task.value='心眼子练习'
- }
-}
 dest.oninvalid=()=>form.querySelector('details').open=true
 dest.oninput=()=>dest.setCustomValidity('')
 form.addEventListener('reset',()=>dest.setCustomValidity(''))
@@ -794,8 +786,6 @@ function reviewBackup(encoded){
  }
  function template(s){
    if(/报告|写作|论文|作文|汇报/.test(s))return ['核对要求，写出三个小标题','为每段补上论据或例子','检查格式与引用，保存成稿']
-   if(/题|卷|练习/.test(s))return ['圈出题目条件和所求量','独立作答，标出卡住的一步','对照答案，重做一道错题']
-   if(/背|复习|阅读|预习|单词/.test(s))return ['不看资料写下已知要点','对照资料，补全遗漏的概念','合上资料，用自己的话复述']
    return ['写下完成标准，准备材料','完成第一版，记录卡点','对照标准检查，保存结果']
  }
  launch.onclick=()=>{

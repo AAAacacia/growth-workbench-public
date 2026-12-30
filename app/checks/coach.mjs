@@ -31,12 +31,7 @@ for(const kind of ['extract','audit']){
 }
 for(const goal of ['帮我起步','只剩15分钟','考考我']){
   const scene={kind:'review',goal,facts:[0,0,0,0,null],note:'整理错题'};
-  assert.throws(()=>coachInput({...scene,note:''}));
-  const run=makeCoach(async()=>'test',async(_,init)=>{
-    assert.match(JSON.parse(init.body).messages[0].content,/两分钟|15分钟|回忆题/);
-    return Response.json({choices:[{message:{content:'{"observation":"问题","action":"下一步"}'}}]});
-  });
-  assert.deepEqual((await run('demo',scene)).parts,['问题','下一步']);
+  assert.throws(()=>coachInput(scene));
 }
 const request={kind:'review',facts:[0,0,0,0,0],note:'练习二分查找，忘了处理边界',goal:'总结笔记'};
 assert.throws(()=>coachInput({...request,note:''}));

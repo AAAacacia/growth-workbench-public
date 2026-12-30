@@ -1,7 +1,7 @@
 import { resourceInfo } from "./resources.js";
 
 const normalize = (value) => String(value ?? "").normalize("NFKC").toLocaleLowerCase().trim();
-const labels = { all: "全部", task: "任务", goal: "目标", resource: "资料", study: "复习", action: "功能" };
+const labels = { all: "全部", task: "任务", goal: "目标", resource: "资料", action: "功能" };
 const pageSize = 10;
 export function taskSearchFields(task,today){
   const next=new Date(today+'T12:00:00Z');next.setUTCDate(next.getUTCDate()+1);
@@ -14,7 +14,7 @@ export function taskSearchFields(task,today){
     open&&task.dueDate&&task.dueDate<today?'逾期 过期':'',
     task.priority==='high'?'重要 高优先级':'',...(task.checklist||[]).map(c=>c.title)];
 }
-const kindOrder = { action: 0, task: 1, goal: 2, resource: 3, study: 4 };
+const kindOrder = { action: 0, task: 1, goal: 2, resource: 3 };
 
 function matchScore(query, title, content) {
   const text = normalize(title);
@@ -26,7 +26,7 @@ function matchScore(query, title, content) {
   return 1;
 }
 
-export function quickResults(queryValue, { tasks = [], goals = [], resources = [], study = [], today }, actions = [], limit = pageSize, scope = "all") {
+export function quickResults(queryValue, { tasks = [], goals = [], resources = [], today }, actions = [], limit = pageSize, scope = "all") {
   const query = normalize(queryValue);
   if (!query && (scope === "all" || scope === "action")) return actions.slice(0, limit).map((action) => ({ ...action, kind: "action" }));
   const include = (kind) => scope === "all" || scope === kind;
@@ -51,14 +51,6 @@ export function quickResults(queryValue, { tasks = [], goals = [], resources = [
     entries.push({ kind: "resource", id: resource.id, title: resource.title, score, archived: resource.archived,
       hint: [resource.archived && "已归档", resource.tag, type, resource.note?.slice(0, 60)].filter(Boolean).join(" · ") });
   }
-  for (const item of include("study") ? study : []) {
-    // Keep recall answers out of both the search index and the result snippets.
-    const score = matchScore(query, item.title, [item.cue]);
-    if (score < 0) continue;
-    const status = item.archived ? "已归档" : item.nextDate <= today ? "待复习" : "下次复习";
-    entries.push({ kind: "study", id: item.id, title: item.title, score, archived: item.archived,
-      hint: [`${status} · ${item.nextDate}`, item.cue?.slice(0, 60)].filter(Boolean).join(" · ") });
-  }
   for (const action of include("action") ? actions : []) {
     const score = matchScore(query, action.title, [action.hint, action.keywords]);
     if (score >= 0) entries.push({ ...action, kind: "action", score });
@@ -77,7 +69,7 @@ export function quickResults(queryValue, { tasks = [], goals = [], resources = [
   ).slice(0, limit).map(({ entry }) => entry);
 }
 
-export function installQuickFinder({ data, api, openTask, openGoal, openStudy, useResource, actions }) {
+export function installQuickFinder({ data, api, openTask, openGoal, useResource, actions }) {
   const opener = document.getElementById("quick-open");
   const dialog = document.createElement("dialog");
   dialog.id = "quick-dialog";
@@ -90,7 +82,7 @@ export function installQuickFinder({ data, api, openTask, openGoal, openStudy, u
     </div>
     <div class="quick-search">
       <div class="field quick-field">
-        <input id="quick-query" type="search" aria-label="搜索任务、目标、资料、复习或功能" autocomplete="off" maxlength="240" placeholder="输入关键词，空格分隔">
+        <input id="quick-query" type="search" aria-label="搜索任务、目标、资料或功能" autocomplete="off" maxlength="240" placeholder="输入关键词，空格分隔">
       </div>
       <div class="quick-scopes" role="group" aria-label="搜索范围"></div>
       <div class="quick-feedback">
@@ -146,7 +138,7 @@ export function installQuickFinder({ data, api, openTask, openGoal, openStudy, u
   }
 
   // Load on demand, reuse until close or explicit retry. Never send keywords.
-  const sources = { resource: ["/api/resources", "resources"], study: ["/api/study", "items"] };
+  const sources = { resource: ["/api/resources", "resources"] };
   async function load(kind, ticket) {
     const [path, field] = sources[kind];
     ticket[kind] = "loading";
@@ -184,11 +176,9 @@ export function installQuickFinder({ data, api, openTask, openGoal, openStudy, u
       dialog.scrollTop = 0;
       return;
     }
-    const item = entry.kind === "study" && session.study.find((item) => item.id === entry.id);
     dialog.close();
     if (entry.kind === "task") openTask(entry.id);
     else if (entry.kind === "goal") openGoal(entry.id);
-    else if (entry.kind === "study") openStudy(item);
     else entry.run();
   }
 
@@ -207,7 +197,6 @@ export function installQuickFinder({ data, api, openTask, openGoal, openStudy, u
     const busy = needed.some((kind) => session[kind] === "loading");
     const matches = quickResults(query.value, {
       ...data(), resources: Array.isArray(session.resource) ? session.resource : [],
-      study: Array.isArray(session.study) ? session.study : [],
     }, actions, Infinity, scope);
     const next = matches.slice(0, limit);
     const message = blank && scope === "all" ? "常用功能"

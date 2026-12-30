@@ -20,3 +20,6 @@ body #auth-view .auth-toggle{color:#353895}
  body :is(#auth-view,#workspace) button:active{scale:.96}
  @keyframes android-rise{from{opacity:.3;translate:0 14px}}
 }
+
+/* Compatibility with previous web releases */
+#study-fold,.coach-actions + details:has(> .coach-actions){display:none!important}

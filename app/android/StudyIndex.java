@@ -115,6 +115,26 @@ final class StudyIndex {
     }
 
     // Quote source fragments without converting relative dates.
+    static final class Priority {
+        final boolean important,urgent;
+        final String reason;
+        Priority(boolean i,boolean u,String why){important=i;urgent=u;reason=why;}
+        int rank(){return (urgent?2:0)+(important?1:0);}
+        String label(){return urgent?(important?"重要 · 紧急":"紧急 · 核对影响"):important?"重要 · 核对时间":"待判断";}
+    }
+    static Priority priority(String raw,java.time.LocalDate today){
+        String text=clean(raw);
+        if(text.isEmpty())return new Priority(false,false,"缺少正文，先查看原件或补充文字。");
+        if(text.matches(".*(取消|作废|延期|无需提交|已完成|不紧急|不重要|不用提交).*"))
+            return new Priority(false,false,"发现状态变更或否定词，请先确认是否仍需处理。");
+        Matcher impact=Pattern.compile("必须|务必|影响成绩|逾期不|不予受理|强制|资格审核|合同|缴费|签署|必交").matcher(text);
+        boolean important=impact.find();
+        java.time.LocalDate date=proposal(raw,today);
+        boolean urgent=date!=null&&!date.isAfter(today.plusDays(1));
+        String reason=(important?"原文含「"+impact.group()+"」。":"未识别明确后果。")+
+            (date!=null?"可能的处理日期 "+date+"。": "未确认有效日期，请核对原文。");
+        return new Priority(important,urgent,reason);
+    }
     static String signals(String source){
         String text=clean(source);
         Pattern date=Pattern.compile("截止|截至|最迟|限时|deadline|(?:本周|下周|周|星期)[一二三四五六日天]|今天|明天|后天|[0-9]{1,2}月[0-9]{1,2}日|[0-9]{4}[-/.][0-9]{1,2}[-/.][0-9]{1,2}|[0-9]{1,2}[:：][0-9]{2}",Pattern.CASE_INSENSITIVE);

@@ -12,9 +12,7 @@ export function coachInput(data) {
   if(data.kind==='split' && typeof data.title==='string' && data.title.trim() && data.title.length<=240)
     return {kind:'split',title:data.title.trim()};
   const {facts,note='',goal='分析学习'}=data;
-  const specific=['帮我起步','只剩15分钟','考考我'].includes(goal);
-  if(data.kind!=='review'||!(specific||['分析学习','总结笔记','制定明日计划'].includes(goal))||
-     (specific && (typeof note!=='string'||!note.trim()))||
+  if(data.kind!=='review'||!(['分析学习','总结笔记','制定明日计划'].includes(goal))||
      !Array.isArray(facts)||facts.length!==5||!facts.every(n=>n===null||Number.isSafeInteger(n)&&n>=0&&n<1000000)||
      typeof note!=='string'||note.length>2000||(!facts.some(Boolean)&&!note.trim())) throw Error();
   return {kind:'review',facts,note:note.trim(),goal};

@@ -281,48 +281,14 @@ export function installCoach({state,api,savePlan,newId,draftTask}) {
   for(const id of ['journal-prev','journal-next','journal-today','journal-date'])el(id).addEventListener(id==='journal-date'?'input':'click',()=>{include.checked=false;});
   note.addEventListener('input',clearDraft);
   include.onchange=clearDraft;
-  const extra=document.createElement('details'),summary=document.createElement('summary');
-  summary.textContent='更多练习 · 帮我起步与自测';
-  const practice=document.createElement('div');
-  practice.className='coach-actions';
-  extra.append(summary,practice);
-  controls.after(extra);
-  document.addEventListener('coach-reset',()=>{extra.open=false;});
-  for(const goal of ['近7天建议','分析学习','总结笔记','制定明日计划','帮我起步','只剩15分钟','考考我']){
-    const quick=goal==='只剩15分钟',quiz=goal==='考考我',start=goal==='帮我起步';
-    const special=quick||quiz||start;
-    (special?practice:controls).append(button(({'分析学习':'分析完成情况','总结笔记':'提炼笔记','制定明日计划':'建议明日安排'})[goal]||goal,async()=>{
+  for(const goal of ['近7天建议','分析学习','总结笔记','制定明日计划']){
+    controls.append(button(({'分析学习':'分析完成情况','总结笔记':'提炼笔记','制定明日计划':'建议明日安排'})[goal]||goal,async()=>{
       const date=el('journal-date').value;
       const box=document.createElement('div');
       output.replaceChildren(box);
       box.append(button('收起',clearDraft));
       if(!date||note.disabled)return box.append(line('请等笔记加载后再试。'));
       const d=analyzeReview(state.tasks,date).daily;
-      if(special){
-        const items=d.pending.slice(0,6).map(t=>t.title);
-        const source=quick?items.join('\n'):include.checked?note.value.trim():'';
-        if(!source)return box.append(line(quick?'当天没有待完成的计划。可以换一天。':
-          !note.value.trim()?(quiz?'先在当天记录写下一个知识点和它的含义。':'先在当天记录写下想做什么、卡在哪里。'):'请勾选「附上当天笔记」，再点一次。'));
-        const request={kind:'review',goal,note:source,facts:[0,0,0,0,null]};
-        const draft=document.createElement('div');
-        await offer(box,request,goal+' · '+(quick?'只发送以下待办标题（最多六项），不附笔记':'只发送以下笔记')+'\n'+source,([idea,action])=>{
-          draft.replaceChildren(line(idea));
-          if(quiz){
-            const answer=document.createElement('details'),label=document.createElement('summary');
-            label.textContent='想好后查看参考回答';
-            answer.append(label,line(action));draft.append(answer);
-          }else{
-            const step=el('journal-next-step');
-            draft.append(line(action),button('填入下一步',()=>{
-              if(note.disabled||date!==el('journal-date').value||step.value.trim())throw Error('已保留原内容，请核对日期并清空下一步后再填入。');
-              if(step.maxLength>0&&action.length>step.maxLength)throw Error('建议较长，请手动摘录。');
-              input(step,action);step.focus();
-            }));
-          }
-        });
-        box.append(draft);
-        return;
-      }
       if(goal==='近7天建议'){
         const shift=n=>{const d=new Date(date+'T12:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
         const week=n=>{
@@ -337,7 +303,7 @@ export function installCoach({state,api,savePlan,newId,draftTask}) {
         const summary=shift(-6)+' 至 '+date+' · 计划 '+a.count+' 项，期末已完成 '+a.done+' 项。'+(b.count?'前 7 天计划 '+b.count+' 项，期末已完成 '+b.done+' 项。':'前 7 天无计划，不作比较。')+(a.timed.length?'本期有用时对照的 '+a.timed.length+' 项，合计预计 '+sum('estimateMinutes')+' 分钟，合计实际 '+sum('actualMinutes')+' 分钟，平均每项实际 '+Math.round(sum('actualMinutes')/a.timed.length)+' 分钟。':'暂无可对照的用时。')
         box.append(line(summary),line('仅发送上述汇总，不附任务名或笔记。按当前计划日期统计。'))
         const request={kind:'review',goal:'分析学习',facts:[0,0,0,0,null],note:summary+' 单项建议不得套用合计时间。请给出可验证的小调整，不推测任务类型或原因。'}
-        await offer(box,request,'根据这两周的记录，找出一个值得调整的学习习惯。',parts=>{
+        await offer(box,request,'根据这两周的记录，找出一个值得调整的排期习惯。',parts=>{
           box.append(line(parts[0]),line('下次尝试 · '+parts[1]),button('填入下一步',()=>{
             const field=el('journal-next-step')
             if(note.disabled||date!==el('journal-date').value||field.value.trim())throw Error('请确认日期并保留或清空已有下一步。')

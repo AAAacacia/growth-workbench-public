@@ -48,6 +48,11 @@ public class BriefTest {
             check(StudyIndex.proposal(s,day)==null);
         check(!StudyIndex.deadlineLine("请于下周一提交").isEmpty());
         check(StudyIndex.deadlineLine("复习第 3 章").isEmpty());
+        check(StudyIndex.priority("务必在2026-12-16前提交",day).rank()==3);
+        check(StudyIndex.priority("明天提交",day).rank()==0);
+        check(StudyIndex.priority("已取消，务必在2026-12-16前提交",day).rank()==0);
+        check(StudyIndex.priority("截止2026-12-01",day).rank()==0);
+        check(StudyIndex.priority("资格审核",day).rank()==1);
         System.out.println("PASS dates, ambiguity, expired, relative, new year");
         System.out.println("PASS numbered preview, opt-in, dedup, invalid IDs, expiry, collision, revoke");
     }

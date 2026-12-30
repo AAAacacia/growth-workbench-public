@@ -9,7 +9,6 @@ import { installBulkTasks } from './bulk-tasks.js';
 import { installGoals, weekDraft } from './goals.js';
 import { installTimeBudget } from './time-budget.js';
 import { installTemplates } from './templates.js';
-import { installStudyReview } from './study-review.js';
 import { installTimeBlocks } from './time-blocks.js';
 import { installResources, taskLinks } from './resources.js';
 import { installQuickFinder, taskSearchFields } from './quick-finder.js';
@@ -30,7 +29,6 @@ let bulkTasks;
 let goalsPanel;
 let timeBudget;
 let templates;
-let studyReview;
 let timeBlocks;
 let resources;
 let quickFinder;
@@ -185,7 +183,6 @@ function showAuth(notice = "") {
   goalsPanel?.setContext({ user: null, today: state.day, visible: false, goals: state.goals, tasks: state.tasks });
   timeBudget?.setContext({ user: null, today: state.day, visible: false, tasks: [] });
   templates?.setContext({ user: null, today: state.day, visible: false, tasks: [] });
-  studyReview?.setContext({ user: null, today: state.day, visible: false });
   timeBlocks?.setContext({ user: null, today: state.day, visibleToday: false, visibleCalendar: false });
   resources?.setContext({ user: null, visible: false });
   quickFinder?.reset();
@@ -911,7 +908,6 @@ function render() {
   goalsPanel?.setContext({ ...context, visible: state.view === "review", goals: state.goals, tasks: state.tasks });
   timeBudget?.setContext({ ...context, visible: state.view === "today", tasks: state.tasks });
   templates?.setContext({ ...context, visible: state.view === "tasks", tasks: state.tasks });
-  studyReview?.setContext({ ...context, visible: state.view === "today" });
   if (state.view !== "week") syncTimeBlocks();
   resources?.setContext({ user: context.user, visible: state.view === "tasks" });
   growthTrends?.setContext({ ...context, visible: state.view === "review", tasks: state.tasks });
@@ -1652,7 +1648,6 @@ templates = installTemplates({
     });
   },
 });
-studyReview = installStudyReview({ api: featureApi, newId: createTaskId });
 timeBlocks = installTimeBlocks({ api: featureApi, newId: createTaskId, onCalendarDateChange: selectCalendarDay });
 function useResource(resource) {
   const source = resource.url && `来源：${resource.url}`;
@@ -1683,7 +1678,6 @@ quickFinder = installQuickFinder({
   data: () => ({ user: state.user?.username ?? null, tasks: state.tasks, goals: state.goals, today: state.day }),
   api: featureApi,
   useResource,
-  openStudy: (item) => { selectPlanDay(state.day); showView("today"); byId("study-fold").open = true; studyReview.openItem(item); },
   openTask: (id) => {
     const task = state.tasks.find((entry) => entry.id === id);
     if (task) openEditor(task);
@@ -1697,7 +1691,7 @@ quickFinder = installQuickFinder({
     { id: "calendar", title: "打开日历", hint: "查看计划与日程", keywords: "周历 月历 时间 日期 日程", run: () => showView("week") },
     { id: "review", title: "打开复盘", hint: "回看成长记录", keywords: "总结 统计 目标 复盘", run: () => showView("review") },
     {id:"detail-plan",title:"详细安排",hint:"接着补充首页草稿",keywords:"高级 任务 子任务",run:()=>byId("quick-detail").click()},
-    ...[["budget-fold","可用时间"],["blocks-fold","今日日程"],["habits-fold","习惯打卡"],["study-fold","学习复习"],
+    ...[["budget-fold","可用时间"],["blocks-fold","今日日程"],["habits-fold","习惯打卡"],
         ["journal-panel","复盘笔记"],["goals-panel","目标进度"],["growth-trends","成长趋势"]].map(([id,title])=>{
       const view = id.endsWith("-fold") ? "today" : "review";
       return {id,title,hint:view==="today"?"今天":"复盘",keywords:title,run:()=>jumpPanel(view,id)};
@@ -1758,7 +1752,7 @@ const panelActions={
   ['找一段空闲时间','blocks-fold','查看今天的日程和空档'],
   ['给今天留出时间','budget-fold','设定今天能用多少分钟'],
   ['打卡今天的习惯','habits-fold','记录一次完成，查看坚持情况'],
-  ['复习学过的内容','study-fold'],['查看还没排期的任务','inbox-tasks-fold'],['看看接下来的安排','upcoming-tasks-fold']],
+  ['查看还没排期的任务','inbox-tasks-fold'],['看看接下来的安排','upcoming-tasks-fold']],
  tasks:[
   ['打开常用网址','#cloud-tools','从任务里找链接，收藏后可以复用'],
   ['一起调整日期','@bulk','勾选几件事，一次改期'],
