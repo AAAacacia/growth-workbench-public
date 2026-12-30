@@ -10,6 +10,7 @@ async function widgetUpdate(input){
   const key='growth-portable-1'
   const rows=JSON.parse(localStorage.getItem(key)||'[]')
   if(!Array.isArray(rows)||live&&JSON.stringify(tasks)!==JSON.stringify(rows))throw Error('changed')
+  if(input.readOnly)return rows.filter(t=>!t.done&&t.day===day).map(t=>[t.hour||'',t.task,t.id])
   if(row){
    const matches=rows.filter(t=>!t.done&&t.day===day&&t.task===row[1]&&t.id===row[2]&&(t.hour||'')===row[0])
    if(matches.length!==1||!row[2])throw Error('changed')
@@ -37,6 +38,7 @@ async function widgetUpdate(input){
  }
  const pending=async()=> (await api('')).tasks.filter(t=>!t.completed&&!t.archived&&(t.plannedDate===day||t.dueDate===day))
   .map(t=>[t.plannedDate===day&&t.slot?.startTime||t.dueDate===day&&t.dueTime||'',t.title,t.id])
+ if(input.readOnly)return pending()
  if(row){
   const found=(await pending()).filter(t=>t[0]===row[0]&&t[1]===row[1]&&(!row[2]||row[2]===t[2]))
   if(found.length!==1)throw Error('changed')

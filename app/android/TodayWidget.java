@@ -28,10 +28,16 @@ public class TodayWidget extends AppWidgetProvider {
         if(row!=null)intent.putExtra("row",row.toString());
         return PendingIntent.getActivity(c,0,intent,PendingIntent.FLAG_IMMUTABLE);
     }
-    static void paint(Context c,int[] widgets,String title,String lines,int mode){
-        draw(c,widgets,title,lines,mode,new JSONArray(),"");
+    static PendingIntent browse(Context c,int mode,String user,int offset){
+        Intent intent=new Intent(c,Action.class).setAction(java.util.UUID.randomUUID().toString())
+            .putExtra("user",user).putExtra("offset",offset)
+            .putExtra("url",mode==0?MainActivity.LOCAL:c.getSharedPreferences("MainActivity",0).getString("server",MainActivity.CLOUD));
+        return PendingIntent.getActivity(c,0,intent,PendingIntent.FLAG_IMMUTABLE);
     }
-    static void draw(Context c,int[] widgets,String title,String lines,int mode,JSONArray rows,String user){
+    static void paint(Context c,int[] widgets,String title,String lines,int mode){
+        draw(c,widgets,title,lines,mode,new JSONArray(),"",0);
+    }
+    static void draw(Context c,int[] widgets,String title,String lines,int mode,JSONArray rows,String user,int offset){
         RemoteViews view=new RemoteViews(c.getPackageName(),res(c,"layout","today_widget"));
         view.setTextViewText(res(c,"id","heading"),title);
         view.setTextViewText(res(c,"id","lines"),lines);
@@ -40,23 +46,39 @@ public class TodayWidget extends AppWidgetProvider {
         int plus=res(c,"id","quick_add");
         view.setViewVisibility(plus,mode<0?View.GONE:View.VISIBLE);
         if(mode>=0)view.setOnClickPendingIntent(plus,action(c,mode,user,null));
+        int more=res(c,"id","more"),refresh=res(c,"id","refresh");
+        view.setViewVisibility(refresh,mode<0?View.GONE:View.VISIBLE);
+        if(mode>=0)view.setOnClickPendingIntent(refresh,browse(c,mode,user,0));
+        view.setViewVisibility(more,rows.length()>3?View.VISIBLE:View.GONE);
+        if(rows.length()>3){
+            int next=offset+3<rows.length()?offset+3:0;
+            view.setTextViewText(more,(offset/3+1)+"/"+((rows.length()+2)/3)+" ›");
+            view.setContentDescription(more,next==0?"回到第一页":"下一页待办");
+            view.setOnClickPendingIntent(more,browse(c,mode,user,next));
+        }
         for(int i=0;i<3;i++){
             int item=res(c,"id","task"+i);
-            JSONArray row=rows.optJSONArray(i);
+            JSONArray row=rows.optJSONArray(offset+i);
+            int tick=res(c,"id","tick"+i);
+            view.setViewVisibility(res(c,"id","row"+i),row==null?View.GONE:View.VISIBLE);
             view.setViewVisibility(item,row==null?View.GONE:View.VISIBLE);
             if(row==null)continue;
             String hour=row.optString(0,"");
             String label=(hour.isEmpty()?"待定":hour)+"    "+row.optString(1).replace('\n',' ');
-            view.setTextViewText(item,"◯    "+label);
-            view.setContentDescription(item,"标记完成 "+label);
-            view.setOnClickPendingIntent(item,action(c,mode,user,row));
+            view.setTextViewText(item,label);
+            view.setOnClickPendingIntent(item,open(c,mode));
+            view.setContentDescription(tick,"标记完成 "+label);
+            view.setOnClickPendingIntent(tick,action(c,mode,user,row));
         }
         AppWidgetManager.getInstance(c).updateAppWidget(widgets,view);
     }
     static void show(Context c,int mode,JSONArray rows,String user){
+        show(c,mode,rows,user,0);
+    }
+    static void show(Context c,int mode,JSONArray rows,String user,int offset){
         int[] widgets=ids(c);if(widgets.length==0)return;
-        draw(c,widgets,(mode==0?"本地":"云端")+" · "+LocalDate.now().toString().substring(5)+" · 待办 "+rows.length()+" 项",
-            "今天没有待办，点 ＋ 新建",mode,rows,user);
+        draw(c,widgets,(mode==0?"本地":"云端")+" "+LocalDate.now().toString().substring(5)+" · "+rows.length()+"项",
+            "今天没有待办，点 ＋ 新建",mode,rows,user,offset>=rows.length()?0:offset);
     }
     @Override public void onUpdate(Context c,AppWidgetManager manager,int[] widgets){
         paint(c,widgets,"成长工作台   ·   今日计划","点此打开并刷新待办",-1);
@@ -77,6 +99,9 @@ public class TodayWidget extends AppWidgetProvider {
             super.onCreate(saved);
             user=getIntent().getStringExtra("user");url=getIntent().getStringExtra("url");
             if(saved!=null||user==null||url==null){finish();return;}
+            if(getIntent().hasExtra("offset")){
+                getIntent().putExtra("day",LocalDate.now().toString());run("");return;
+            }
             if(getIntent().hasExtra("row")){run("");return;}
             if(getIntent().hasExtra("inbox")){run(getIntent().getStringExtra("taskName"));return;}
             EditText field=new EditText(this);
@@ -131,6 +156,7 @@ public class TodayWidget extends AppWidgetProvider {
             try(InputStream in=getAssets().open("widget.js")){
                 JSONObject args=new JSONObject().put("title",title).put("user",user)
                     .put("id",java.util.UUID.randomUUID().toString()).put("day",getIntent().getStringExtra("day"));
+                if(getIntent().hasExtra("offset"))args.put("readOnly",true);
                 if(getIntent().hasExtra("inbox"))args.put("inbox",getIntent().getStringExtra("inbox"));
                 if(getIntent().hasExtra("inbox")&&getIntent().hasExtra("planDay"))args.put("planDay",getIntent().getStringExtra("planDay"));
                 if(getIntent().hasExtra("row"))args.put("row",new JSONArray(getIntent().getStringExtra("row")));
@@ -148,7 +174,8 @@ public class TodayWidget extends AppWidgetProvider {
                 if(raw==null||raw.equals("null")){handler.postDelayed(()->poll(token),150);return;}
                 try{
                     JSONArray rows=Reminder.sorted(new JSONArray(raw));
-                    show(this,user.isEmpty()?0:1,rows,user);
+                    show(this,user.isEmpty()?0:1,rows,user,getIntent().getIntExtra("offset",0));
+                    if(getIntent().hasExtra("offset")){finish();return;}
                     try{Reminder.today(this,user.isEmpty()?0:1,rows,user);}catch(Exception ignored){}
                     end(getIntent().hasExtra("row")?"已完成":getIntent().hasExtra("planDay")?"已安排到 "+getIntent().getStringExtra("planDay"):"已添加到今天");
                 }catch(Exception e){end(raw.contains("scheduled")?"这份资料已安排在所选日期，保留原任务":raw.contains("expired")?"日期已变化，请点标题刷新":raw.contains("changed")?"任务已变化或同名，请打开工作台核对":"请检查登录、网络或未保存的编辑，刷新后核对");}

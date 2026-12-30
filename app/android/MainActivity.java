@@ -163,7 +163,7 @@ public class MainActivity extends Activity {
         int daily=mode==0?3:4;
         for(int i=0;i<sections[mode].length;i++){
             if(i==0){
-                TextView group=label(i==0?"日常":"常用工具",14,0xff28685f,true);
+                TextView group=label("日常",14,0xff28685f,true);
                 group.setPadding(dp(10),dp(22),0,dp(5));box.addView(group);
             }
             final int index=i;
@@ -174,22 +174,30 @@ public class MainActivity extends Activity {
             if(text.equals("任务收集箱"))text="粘贴多条任务";
             TextView item=action(text,0xffffffff,0xff16233f,()->{d.dismiss();navigate(index);});
             LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
-            params.topMargin=dp(12);(i<daily?box:extra).addView(item,params);
-            animateIn(item,18,0,30*i);
+            params.topMargin=dp(7);
+            boolean common=i<daily||(mode==0&&i==7);
+            (common?box:extra).addView(item,params);
+            if(common)animateIn(item,12,0,18*i);
         }
-        box.addView(new View(this),1,dp(18));
-        TextView expand=action("计划与工具   ＋",0xffe7f4f0,0xff125c51,()->{});
+        box.addView(new View(this),1,dp(8));
+        box.addView(action("随手收集    ·    本机资料",0xffe7f4f0,0xff125c51,()->{d.dismiss();startActivity(new Intent(this,Inbox.class).setAction("inbox"));}));
+        box.addView(new View(this),1,dp(12));
+        TextView expand=action("进阶工具   ·   目标与周计划  ＋",0xffe7f4f0,0xff125c51,()->{});
         expand.setOnClickListener(v->{
             boolean open=extra.getVisibility()==View.GONE;
             extra.setVisibility(open?View.VISIBLE:View.GONE);
-            expand.setText(open?"收起工具   −":"计划与工具   ＋");
+            expand.setText(open?"收起进阶工具   −":"进阶工具   ·   目标与周计划  ＋");
+            if(open){
+                animateIn(extra,0,6,0);
+                extra.post(()->scroll.smoothScrollTo(0,Math.max(0,Math.min(expand.getTop()-dp(28),extra.getBottom()-scroll.getHeight()+dp(24)))));
+            }
         });
         box.addView(expand);box.addView(extra);
-        box.addView(new View(this),1,dp(30));
+        box.addView(new View(this),1,dp(16));
         box.addView(action(mode==0?"切换到云端":"切换到本地",0xffd6f3eb,0xff10594c,()->{d.dismiss();choose(1-mode);}));
         box.addView(action("使用手册",0xfff6f7fc,0xff354083,()->{d.dismiss();manual();}));
-        box.addView(action("随手收集    ·    本机资料",0xffe7f4f0,0xff125c51,()->{d.dismiss();startActivity(new Intent(this,Inbox.class).setAction("inbox"));}));
-        box.addView(action("任务互传",0xfff6f7fc,0xff125c51,()->{d.dismiss();exchangeTasks();}));
+
+        extra.addView(action("任务互传",0xfff6f7fc,0xff125c51,()->{d.dismiss();exchangeTasks();}));
         box.addView(action("更多   ·   备份与设置",0xfff6f7fc,0xff354083,()->{d.dismiss();menu();}));
         d.setContentView(scroll);d.show();
         win.setLayout(Math.min(dp(320),(int)(getResources().getDisplayMetrics().widthPixels*.83f)),-1);
@@ -204,11 +212,11 @@ public class MainActivity extends Activity {
     private void tutorial(int page){
         String[] titles={"记下一件小事","查看日程","回看一天","收藏常用工具","关联多个入口","设置提醒"};
         String[] copy={
-          "写下“做两道高数题”，点添加。只写标题就够了，时间可以以后再定。",
-          "点右上角 ☰，本地选日程，云端选日历。点日期查看安排，做完后打勾。",
+          "写下“做两道高数题”，点添加。默认安排今天，本地可点「今天」更改日期或时间。",
+          "点右上角 ☰，本地选日程，云端选日历。也可长按桌面添加「今日待办」，点圆圈完成，点文字打开。",
           "在复盘写下一条收获。需要工具关联和提醒时，再从 ☰ → 更多打开进阶指引。",
-          "本地 → ☰ → 计划与工具 → 打开常用网址。任务中的链接会自动汇总，常用的点置顶。",
-          "本地计划展开详细模式可关联多个工具。想分阶段安排，打开 ☰ → 计划与工具 → 拆解长期目标，填名称和日期，预览后确认。",
+          "本地 → ☰ → 进阶工具 → 打开常用网址。任务中的链接会自动汇总，常用的点置顶。",
+          "本地计划展开「更多」可关联多个工具。想分阶段安排，打开 ☰ → 进阶工具 → 拆解长期目标，填名称和日期，预览后确认。",
           "顶部提醒可以开启全天清单或定时通知。已设日历提醒的事项不必再设一次。"
         };
         AlertDialog.Builder card=new AlertDialog.Builder(this)
@@ -459,7 +467,7 @@ public class MainActivity extends Activity {
         }));
     }
     private void menu(){
-        new AlertDialog.Builder(this).setTitle("成长工作台  3.7.0").setItems(new String[]{"刷新当前页面","备份、恢复与回收站","使用手册","系统日历提醒","基础指引","检查更新","前往 GitHub 下载","配置云端地址","进阶指引"},(d,i)->{
+        new AlertDialog.Builder(this).setTitle("成长工作台  3.8.0").setItems(new String[]{"刷新当前页面","备份、恢复与回收站","使用手册","系统日历提醒","基础指引","检查更新","前往 GitHub 下载","配置云端地址","进阶指引"},(d,i)->{
             if(i==5)checkUpdate();
             if(i==6)downloads();
             if(i==7)configure();

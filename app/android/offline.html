@@ -126,6 +126,20 @@ body>header{margin-bottom:26px;padding:24px}
 #filters button{flex:1;padding:10px 5px}
 #roadCards article,#roadEditor,#log{padding:20px;margin:22px 0}
 @media(max-width:360px){body{padding-inline:14px}#items article{padding:15px}}
+body>header{padding:18px 20px;margin-bottom:16px}
+body>header h1{font:600 19px/1.45 system-ui;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#entry:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}
+#entry>input,#entry>details,#time-fields{grid-column:1/-1}
+#entry>details{grid-row:4;margin:0}
+#entry:has(#time-fields[hidden])>details{grid-row:3}
+#entry>.row:last-child{grid-area:2/2;gap:4px}
+#entry #pick-time{grid-area:2/1;justify-self:start;padding:10px;font-size:14px}
+#entry #time-fields{grid-row:3;flex-wrap:wrap}
+#time-fields label{flex:1;min-width:110px}
+#entry summary,.row-actions summary{font-size:14px;padding:7px 0;cursor:pointer}
+#entry:has(#cancel:not([hidden]))>.row:last-child{grid-area:5/1/6/3}
+#items .row-actions{width:auto}
+@media(max-width:360px){#entry>.row:last-child{grid-area:5/1/6/3}}
 </style>
 <nav><button class="active">计划</button><button>日程</button><button>复盘</button><button>工具中心</button><button>长期目标</button></nav>
 <section id="roadmap" hidden>
@@ -200,6 +214,28 @@ form.onsubmit=e=>{
  }
  if(fields.hour.value&&fields.day.value&&tasks.some(t=>t!==editing&&!t.done&&t.day===fields.day.value&&t.hour&&Math.abs(Date.parse(t.day+'T'+t.hour)-Date.parse(t.day+'T'+fields.hour.value))<1800000)&&!confirm('与其他任务的 30 分钟时段重叠，仍要安排吗？')){e.preventDefault();return}
  originalSubmit(e)
+}
+const timing=fields.day.closest('.row')
+const whenButton=document.createElement('button')
+whenButton.type='button';whenButton.id='pick-time'
+timing.before(whenButton);timing.id='time-fields'
+whenButton.setAttribute('aria-controls',timing.id)
+function showTiming(open){
+ timing.hidden=!open
+ whenButton.setAttribute('aria-expanded',String(open))
+ const d=fields.day.value
+ whenButton.textContent=(d===today()?'今天':d||'未定日期')+(fields.hour.value?' · '+fields.hour.value:'')+(open?'  −':'  ＋')
+}
+whenButton.onclick=()=>showTiming(timing.hidden)
+timing.oninput=()=>showTiming(true)
+const advanced=form.querySelector('details')
+advanced.querySelector('summary').textContent='更多 · 步骤、备注与关联'
+function refreshBrief(){
+ const active=tasks.filter(t=>!t.done&&t.day===today()).sort((a,b)=>(a.hour||'99').localeCompare(b.hour||'99'))
+ const next=active[0]
+ const h=document.querySelector('header h1')
+ h.textContent=page===0?(next?(next.hour||'今天')+'  ·  '+next.task:'今天没有待办'):'成长工作台'
+ showTiming(!timing.hidden)
 }
 const nav=document.querySelector('nav')
 document.querySelector('header').after(nav)
@@ -290,7 +326,7 @@ function expandForm(open){
 }
 toggle.onclick=()=>{expandForm(form.hidden);if(!form.hidden)fields.task.focus()}
 const originalEdit=edit
-edit=t=>{if(page===1)expandForm(true);dest.setCustomValidity('');originalEdit(t);dest.value=t.shortcut||''}
+edit=t=>{if(page===1)expandForm(true);dest.setCustomValidity('');originalEdit(t);showTiming(true);dest.value=t.shortcut||''}
 filters.id='filters';undo.id='undo';undo.hidden=true
 $('items').before(filters,empty);$('items').after(undo)
 const tabs=[...nav.children]
@@ -323,6 +359,7 @@ function offset(value,n){
  const d=new Date(value+'T12:00');d.setDate(d.getDate()+n);return dateOf(d)
 }
 function filter(){
+ refreshBrief()
  const keys=search.value.trim().toLowerCase().split(/\s+/)
  const rows=[...$('items').querySelectorAll('article')]
  let count=0
@@ -364,13 +401,14 @@ function decorate(){
      const link=add(index?more:tools,'a')
      link.href=url;link.rel='noreferrer noopener';link.title=url
    })
-   if(!t.done)add(tools,'button','移到明天').onclick=()=>{
+   const options=add(tools,'details');options.className='row-actions';add(options,'summary','更多操作')
+   if(!t.done)add(options,'button','移到明天').onclick=()=>{
      if(t===editing)return alert('请先结束编辑')
      const target=offset(today(),1)
      if(t.hour&&tasks.some(x=>x!==t&&!x.done&&x.day===target&&x.hour&&Math.abs(Date.parse(target+'T'+x.hour)-Date.parse(target+'T'+t.hour))<1800000)&&!confirm('明天该时段有安排，仍要移入吗？'))return
      t.day=target;render(true)
    }
-   add(tools,'button','删除').onclick=()=>{
+   add(options,'button','删除').onclick=()=>{
      if(t===editing)return alert('请先结束编辑')
      if(!saveDeletion(t,i))return
      undo.textContent='已删除 1 项';undo.hidden=false;clearTimeout(expiry)
@@ -487,6 +525,7 @@ tabs.forEach((b,i)=>b.onclick=()=>{
  }
  $('items').style.display=i===2?'none':i===1?'flex':'block'
  $('log').hidden=i!==2
+ refreshBrief()
  if(i===4)drawGoals()
  else if(i===3)drawTools()
  else if(i===2)review()
@@ -495,9 +534,11 @@ tabs.forEach((b,i)=>b.onclick=()=>{
    $(i===2?'log':'items').animate?.([{opacity:.35,transform:'translateX('+Math.sign(direction)*14+'px)'},{opacity:1,transform:'none'}],{duration:240,easing:'ease-out'})
 })
 fields.day.value=today()
+showTiming(false)
 form.addEventListener('reset',()=>setTimeout(()=>{
  if(!editing){
    fields.day.value=page===1?day.value:today()
+   showTiming(false)
    if(page===1)expandForm(false)
  }
 },0))
