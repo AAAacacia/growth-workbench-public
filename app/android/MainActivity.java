@@ -148,6 +148,57 @@ public class MainActivity extends Activity {
             else if(mode==0)refreshTitle();
         });
     }
+    private boolean cardBusy;
+    private void actionCard(WebView web,String ticket){
+        if(!LOCAL.equals(web.getUrl())||!ticket.matches("[0-9]{1,16}"))return;
+        web.evaluateJavascript("window.cardTitle?.('"+ticket+"')",raw->{
+            if(isDestroyed()||isFinishing()||!LOCAL.equals(web.getUrl()))return;
+            String title;
+            try{
+                Object value=new org.json.JSONTokener(raw).nextValue();
+                if(!(value instanceof String))return;
+                title=((String)value).trim();
+            }catch(Exception invalid){return;}
+            if(title.isEmpty()||title.length()>240)return;
+            String base=CLOUD;
+            if(base.isEmpty()){cardResult(web,ticket,null,"请先配置云端并登录");return;}
+            String cookie=CookieManager.getInstance().getCookie(base);
+            if(cookie==null||cookie.isEmpty()){cardResult(web,ticket,null,"请先登录云端");return;}
+            new AlertDialog.Builder(this).setTitle("用 AI 拆成步骤？")
+                .setMessage("只发送任务标题给云端 AI，不含备注或附件。\n\n"+title+"\n\n服务地址 "+base+
+                    (base.startsWith("http:")?"\n当前连接为明文，请勿发送敏感内容。":""))
+                .setNegativeButton("取消",(d,i)->cardResult(web,ticket,null,"未发送"))
+                .setOnCancelListener(d->cardResult(web,ticket,null,"未发送"))
+                .setPositiveButton("发送标题",(d,which)->{
+                    if(cardBusy||!base.equals(CLOUD)){cardResult(web,ticket,null,"服务变更或请求处理中，请稍后重试");return;}
+                    cardBusy=true;
+                    new Thread(()->{
+                        try{
+                            org.json.JSONObject user=new org.json.JSONObject(MaterialClient.request(base,cookie,null,null)).optJSONObject("user");
+                            if(user==null)throw new SecurityException();
+                            String request=new org.json.JSONObject().put("kind","split").put("title",title).toString();
+                            org.json.JSONArray parts=new org.json.JSONObject(MaterialClient.request(base,cookie,user.getString("username"),request)).getJSONArray("parts");
+                            if(parts.length()<2||parts.length()>4)throw new IOException();
+                            for(int i=0;i<parts.length();i++){
+                                Object s=parts.get(i);
+                                if(!(s instanceof String)||s.toString().trim().isEmpty()||s.toString().length()>120)throw new IOException();
+                            }
+                            runOnUiThread(()->{cardBusy=false;
+                                if(base.equals(CLOUD))cardResult(web,ticket,parts,"AI 建议 · 请核对");
+                                else cardResult(web,ticket,null,"云端地址已变化");
+                            });
+                        }catch(Exception e){
+                            runOnUiThread(()->{cardBusy=false;cardResult(web,ticket,null,e instanceof SecurityException?"请重新登录云端":"AI 暂不可用，保留当前草稿");});
+                        }
+                    }).start();
+                }).show();
+        });
+    }
+    private void cardResult(WebView web,String ticket,org.json.JSONArray parts,String message){
+        if(isDestroyed()||isFinishing()||!LOCAL.equals(web.getUrl()))return;
+        String payload=android.util.Base64.encodeToString((parts==null?"null":parts.toString()).getBytes(java.nio.charset.StandardCharsets.UTF_8),android.util.Base64.NO_WRAP);
+        web.evaluateJavascript("window.cardResult?.('"+ticket+"',JSON.parse(new TextDecoder().decode(Uint8Array.from(atob('"+payload+"'),c=>c.charCodeAt(0)))),"+org.json.JSONObject.quote(message)+")",null);
+    }
     private void drawer(){
         Dialog d=new Dialog(this,android.R.style.Theme_Material_Light_NoActionBar);
         Window win=d.getWindow();win.setGravity(Gravity.END);
@@ -212,7 +263,7 @@ public class MainActivity extends Activity {
     private void tutorial(int page){
         String[] titles={"记下一件小事","查看日程","回看一天","收藏常用工具","关联多个入口","设置提醒"};
         String[] copy={
-          "写下“做两道高数题”，点添加。默认安排今天，本地可点「今天」更改日期或时间。",
+          "写下“做两道高数题”，点添加。默认安排今天，点「今天」改时间，点「行动卡」拆成小步骤。",
           "点右上角 ☰，本地选日程，云端选日历。也可长按桌面添加「今日待办」，点圆圈完成，点文字打开。",
           "在复盘写下一条收获。需要工具关联和提醒时，再从 ☰ → 更多打开进阶指引。",
           "本地 → ☰ → 进阶工具 → 打开常用网址。任务中的链接会自动汇总，常用的点置顶。",
@@ -277,6 +328,9 @@ public class MainActivity extends Activity {
             }
             @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest req){
                 String url=req.getUrl().toString();
+                if(local&&req.isForMainFrame()&&req.hasGesture()&&url.startsWith("growth-card://split/")){
+                    actionCard(w,url.substring("growth-card://split/".length()));return true;
+                }
                 if(local&&req.isForMainFrame()&&req.hasGesture()&&url.startsWith("growth-inbox://item/")){
                     startActivity(new Intent(MainActivity.this,Inbox.class).setAction("inbox").putExtra("item",req.getUrl().getLastPathSegment()));
                     return true;
@@ -467,7 +521,7 @@ public class MainActivity extends Activity {
         }));
     }
     private void menu(){
-        new AlertDialog.Builder(this).setTitle("成长工作台  3.8.0").setItems(new String[]{"刷新当前页面","备份、恢复与回收站","使用手册","系统日历提醒","基础指引","检查更新","前往 GitHub 下载","配置云端地址","进阶指引"},(d,i)->{
+        new AlertDialog.Builder(this).setTitle("成长工作台  3.9.0").setItems(new String[]{"刷新当前页面","备份、恢复与回收站","使用手册","系统日历提醒","基础指引","检查更新","前往 GitHub 下载","配置云端地址","进阶指引"},(d,i)->{
             if(i==5)checkUpdate();
             if(i==6)downloads();
             if(i==7)configure();

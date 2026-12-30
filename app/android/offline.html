@@ -641,4 +641,127 @@ function reviewBackup(encoded){
  tasks.splice(0,tasks.length,...merged);Object.assign(notes,journal);pinned=tools
  render();drawGoals();review();alert('恢复完成，数据仅保存到本机。')
 }
+
+</script>
+<style>
+#entry #open-card{grid-area:1/1/2/3;justify-self:end;align-self:center;margin-right:5px;z-index:1;background:#dbf5eb;color:#075446;font-size:14px;padding:9px;border-radius:10px}
+#entry>input[name=task]{grid-area:1/1/2/3;padding-right:99px;height:51px}
+#action-card{width:min(92vw,430px);max-height:88vh;overflow:auto;border:0;border-radius:23px;padding:20px;color:#16324b;background:#f6fafb;box-shadow:0 20px 80px #051d3940}
+#action-card::backdrop{background:#071c36a6}
+#action-card .row{justify-content:space-between;flex-wrap:wrap}
+#action-card h2{font-size:20px;margin:0}
+#action-card p{overflow-wrap:anywhere;margin:12px 0;line-height:1.55}
+#action-card button{margin:0;padding:10px 12px;color:#135749;background:#def3eb;min-height:42px}
+#action-card button:disabled{opacity:.55}
+#action-card #card-apply{background:#115e51;color:white}
+#action-card #card-time{accent-color:#137763;padding:0;margin:5px 0;width:100%}
+#card-bars{display:flex;gap:3px;height:9px;border-radius:8px;overflow:hidden;margin:8px 0 14px}
+#card-lines>div{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:6px;margin:8px 0}
+#card-lines input{accent-color:#136653;width:19px;height:19px}
+#card-lines textarea{padding:9px;color:#16324b;background:#fff;resize:vertical;font-size:15px;line-height:1.5}
+#card-lines small,#action-card small{color:#40586b;font-size:13px}
+#card-lines small{font-weight:600}
+#action-card #card-status{font-size:14px;color:#39556a}
+@media(prefers-reduced-motion:no-preference){#card-bars span{transition:flex-grow .22s}#action-card[open]{animation:revealPanel .21s ease-out}}
+</style>
+<dialog id="action-card" aria-labelledby="card-label">
+<div class="row"><h2 id="card-label">行动卡</h2><button id="card-close">关闭</button></div>
+<p id="card-task"></p>
+<div class="row"><small>可用时间 · 本机分配</small><strong id="card-total"></strong></div>
+<input id="card-time" aria-label="可用分钟" type="range" min="10" max="120" step="5" value="40">
+<div id="card-bars" aria-hidden="true"></div>
+<div id="card-lines"></div>
+<p id="card-status" role="status"></p>
+<div class="row"><button id="card-ai">✦ AI 拆步骤</button><button id="card-apply">加入任务草稿</button></div>
+</dialog>
+<script>
+
+// Editable steps stay local until an explicit split request.
+;(()=>{
+ const panel=$('action-card'), launch=add(form,'button','✦ 行动卡')
+ fields.task.after(launch);launch.type='button';launch.id='open-card'
+ const range=$('card-time'),status=$('card-status'),ask=$('card-ai'),apply=$('card-apply')
+ const palette=['#176c63','#d68a2a','#42639a','#8876ae']
+ let title,rows=[],pending='',last='',before='',model=false
+ function allocate(){
+   const active=rows.filter(r=>r.check.checked), total=Number(range.value)
+   $('card-total').textContent=total+' 分钟'
+   rows.forEach(r=>{
+     const i=active.indexOf(r)
+     r.minutes=i<0?0:Math.floor(total/active.length)+Number(i<total%active.length)
+     r.bar.style.flexGrow=r.minutes
+     r.label.textContent=i<0?'略过':r.minutes+' 分'
+     r.edit.disabled=i<0
+   })
+   apply.disabled=!active.length||!!pending
+ }
+ function draw(lines){
+   $('card-lines').replaceChildren();$('card-bars').replaceChildren()
+   rows=lines.map((line,i)=>{
+     const box=add($('card-lines'),'div'),check=add(box,'input'),edit=add(box,'textarea'),label=add(box,'small')
+     const bar=add($('card-bars'),'span')
+     bar.style.background=palette[i%4];bar.style.flexBasis='0'
+     check.type='checkbox';check.checked=true;check.onchange=allocate;check.setAttribute('aria-label','保留步骤 '+(i+1))
+     edit.value=line;edit.rows=line.length>15?2:1;edit.maxLength=120;edit.setAttribute('aria-label','步骤 '+(i+1))
+     return {check,edit,label,bar}
+   })
+   allocate()
+ }
+ function template(s){
+   if(/报告|写作|论文|作文|汇报/.test(s))return ['核对要求，写出三个小标题','为每段补上论据或例子','检查格式与引用，保存成稿']
+   if(/题|卷|练习/.test(s))return ['圈出题目条件和所求量','独立作答，标出卡住的一步','对照答案，重做一道错题']
+   if(/背|复习|阅读|预习|单词/.test(s))return ['不看资料写下已知要点','对照资料，补全遗漏的概念','合上资料，用自己的话复述']
+   return ['写下完成标准，准备材料','完成第一版，记录卡点','对照标准检查，保存结果']
+ }
+ launch.onclick=()=>{
+   title=fields.task.value.trim()
+   if(!title||title.length>240){fields.task.setCustomValidity('请先写下 1 至 240 字的任务');fields.task.reportValidity();fields.task.setCustomValidity('');return}
+   $('card-task').textContent=title
+   if(last!==title){
+     last=title;model=false;range.value='40';draw(template(title))
+     status.textContent='本地示例 · 可修改或取消勾选。点 AI 拆步骤可按标题生成。'
+   }
+   panel.showModal()
+ }
+ fields.task.addEventListener('input',()=>fields.task.setCustomValidity(''))
+ form.addEventListener('reset',()=>{last='';fields.task.setCustomValidity('')})
+ range.oninput=allocate
+ $('card-close').onclick=()=>panel.close()
+ function idle(){pending='';ask.disabled=false;allocate()}
+ panel.onclose=()=>{if(pending)status.textContent='已关闭预览，未应用结果';idle()}
+ window.cardTitle=t=>panel.open&&pending===t?title:null
+ window.cardResult=(t,parts,msg)=>{
+   if(!panel.open||pending!==t)return
+   idle()
+   if(parts){
+     if(before!==snapshot()){status.textContent='你修改了步骤，已保留手动修改。';return}
+     draw(parts);model=true
+   }
+   status.textContent=msg+(model?'':' · 当前为本地示例')
+ }
+ function snapshot(){return JSON.stringify(rows.map(r=>[r.check.checked,r.edit.value]))}
+ ask.onclick=()=>{
+   if(pending)return
+   before=snapshot();pending=String(Date.now());const token=pending
+   ask.disabled=true;allocate();status.textContent='等待确认或 AI 返回，原草稿会保留。'
+   setTimeout(()=>window.cardResult(token,null,'请求超时'),75000)
+   location.href='growth-card://split/'+pending
+ }
+ apply.onclick=()=>{
+   if(pending||fields.task.value.trim()!==title)return
+   const existing=fields.steps.value.split('\n').map(s=>s.trim()).filter(Boolean)
+   const key=s=>s.replace(/^\d+ 分钟 · /,'')
+   const known=new Set(existing.map(key)),extra=[]
+   for(const r of rows.filter(x=>x.check.checked)){
+     const s=r.edit.value.replace(/\s+/g,' ').trim()
+     if(!s){status.textContent='请补全空白步骤或取消勾选';return}
+     if(known.has(key(s))){status.textContent='有重复步骤，请取消勾选或修改';return}
+     known.add(key(s));extra.push(r.minutes+' 分钟 · '+s)
+   }
+   if(existing.length+extra.length>30){status.textContent='合计最多 30 步，请减少勾选';return}
+   fields.steps.value=[...existing,...extra].join('\n')
+   advanced.open=true;panel.close();fields.steps.scrollIntoView({block:'center'})
+ }
+})()
+
 </script>
