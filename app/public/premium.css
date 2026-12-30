@@ -1180,3 +1180,21 @@ background:radial-gradient(ellipse at 78% 120%,var(--glow),transparent 46%),line
  #workspace #coach-review .coach-actions button{flex:1 1 110px}
 }
 @media(max-width:380px){#workspace .workspace-content{padding-inline:14px}#workspace .panel:not(.panel .panel){padding-inline:12px}}
+
+/* One menu per page. Hidden launchers remain available to the Android drawer. */
+#workspace :is(#catalog-tools,#cloud-tools,#cloud-goals,#smart-week,#export-open){display:none!important}
+@media(max-width:760px){
+ #workspace :is(#tasks-view,#week-view,#review-view) .view-header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 14px;padding:0;min-height:0}
+ #workspace #tasks-title,#workspace .view-header .today-identity{margin-right:auto;min-width:0;flex:1}
+ #workspace #tasks-title{font-size:25px}
+ #workspace #tasks-view .catalog-heading-actions{width:auto;flex:0 0 auto}
+ #workspace .view-header .page-tools{background:transparent;border:0;box-shadow:none;color:inherit;padding-inline:8px;min-height:44px}
+ #workspace #week-view .week-controls{order:3;flex-basis:100%;margin:0}
+ #workspace #week-view .week-controls>button,#workspace #journal-panel .journal-date-controls button{border:0;background:transparent;box-shadow:none}
+ #workspace #week-view #week-days,#workspace #week-days+#mobile-agenda,#workspace #time-blocks-calendar,#workspace #journal-panel,#workspace #coach-review,#workspace #tasks-view .task-panel{
+ border:0;border-radius:0;box-shadow:none;background:transparent;padding:10px 0;margin:0}
+ #workspace #week-view #mobile-agenda,#workspace #week-view #time-blocks-calendar,#workspace #journal-panel #coach-review{border-top:1px solid var(--line);padding-top:16px}
+ #workspace #journal-panel .journal-body{padding-inline:0;margin-inline:0}
+ #workspace #coach-review .coach-actions button{background:transparent;box-shadow:none;border:0;text-align:left}
+ #workspace #tasks-view .empty-state{background:transparent;border:0}
+}
