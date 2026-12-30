@@ -140,6 +140,14 @@ body>header h1{font:600 19px/1.45 system-ui;overflow-wrap:anywhere;display:-webk
 #entry:has(#cancel:not([hidden]))>.row:last-child{grid-area:5/1/6/3}
 #items .row-actions{width:auto}
 @media(max-width:360px){#entry>.row:last-child{grid-area:5/1/6/3}}
+#bindings{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+#bindings div{display:flex;min-width:0;max-width:100%;gap:4px}
+#bindings button,#library .launch-native,#library #pin-app{background:#d9f4e9;color:#10574b;font-size:14px;padding:10px 12px;min-height:42px}
+#bindings button:first-child,.tools button,#library .launch-native{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:1}
+#bindings button+button{background:transparent;color:inherit}
+#library .launch-native{display:block;font-weight:bold;max-width:95%}
+#library #pin-app{width:100%;margin:8px 0}
+#library #tool-editor{margin:10px 0 16px}
 </style>
 <nav><button class="active">计划</button><button>日程</button><button>复盘</button><button>工具中心</button><button>长期目标</button></nav>
 <section id="roadmap" hidden>
@@ -154,8 +162,9 @@ body>header h1{font:600 19px/1.45 system-ui;overflow-wrap:anywhere;display:-webk
  <div id="roadCards"></div>
 </section>
 <section id="library" hidden>
- <input type="search" id="tool-query" placeholder="搜索工具、网址或任务" aria-label="搜索工具">
- <details id="tool-editor"><summary>＋ 收藏工具</summary>
+ <input type="search" id="tool-query" placeholder="搜索应用、网址或任务" aria-label="搜索工具">
+ <button id="pin-app">＋ 置顶应用</button>
+ <details id="tool-editor"><summary>＋ 收藏网址</summary>
  <input id="tool-name" maxlength="36" placeholder="名称（可选）" aria-label="工具名称">
  <input type="url" id="tool-url" maxlength="2000" placeholder="粘贴分享网址" aria-label="工具网址">
  <button id="tool-save">保存到常用</button></details>
@@ -253,6 +262,75 @@ const get=(k,fallback)=>JSON.parse(localStorage.getItem(k)||JSON.stringify(fallb
 const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{warn();return false}}
 const notes=get('journal',{})
 let pinned=get('pinnedTools',[])
+const appPinsKey='local-app-pins-v1'
+const appId=id=>typeof id==='string'&&/^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$/.test(id)
+const fileId=id=>typeof id==='string'&&/^[0-9a-f-]{36}$/.test(id)
+const nativePick=kind=>location.href='growth-tools://pick/'+kind
+const launchApp=id=>{if(appId(id))location.href='growth-tools://open/'+id}
+let appPins=get(appPinsKey,[])
+const binding=add(advanced,'div')
+binding.id='bindings';advanced.prepend(binding)
+for(const name of ['appId','appName','inbox','fileName']){
+ const f=add(binding,'input');f.type='hidden';f.name=name
+}
+function bindTask(t={}){
+ const app=appId(t.appId),file=fileId(t.inbox)
+ fields.appId.value=app?t.appId:''
+ fields.appName.value=app?t.appName||t.appId:''
+ fields.inbox.value=file?t.inbox:''
+ fields.fileName.value=file?t.fileName||'已关联资料':''
+ drawBindings()
+}
+function drawBindings(){
+ binding.querySelectorAll('div').forEach(n=>n.remove())
+ for(const [kind,label,id,name] of [['app','应用','appId','appName'],['file','资料','inbox','fileName']]){
+   const row=add(binding,'div'),has=fields[id].value
+   const choose=add(row,'button',has?label+' · '+fields[name].value:'＋ 关联'+label)
+   choose.type='button';choose.onclick=()=>nativePick(kind)
+   if(has){
+     const clear=add(row,'button','移除');clear.type='button'
+     clear.onclick=()=>{fields[id].value=fields[name].value='';drawBindings()}
+   }
+ }
+}
+function pinApp(id,name,remove=false){
+ const next=appPins.filter(p=>p.id!==id)
+ if(!remove)next.unshift({id,name})
+ if(put(appPinsKey,next)){appPins=next;drawTools()}
+}
+window.acceptShortcut=(kind,id,name)=>{
+ if(typeof name!=='string')return
+ name=name.slice(0,100)
+ if(kind==='pin'&&appId(id)){ $('tool-query').value='';pinApp(id,name);return }
+ if(kind==='app'&&appId(id)){fields.appId.value=id;fields.appName.value=name}
+ if(kind==='file'&&fileId(id)){fields.inbox.value=id;fields.fileName.value=name}
+ drawBindings()
+}
+$('pin-app').onclick=()=>nativePick('pin')
+form.addEventListener('reset',()=>bindTask())
+bindTask()
+function appIndex(){
+ const map=new Map()
+ for(const p of appPins)if(appId(p.id))map.set(p.id,{...p,pin:true})
+ for(const t of tasks)if(appId(t.appId)&&!map.has(t.appId))map.set(t.appId,{id:t.appId,name:t.appName||t.appId})
+ return [...map.values()]
+}
+function drawApps(q,list){
+ for(const {id,name,pin} of appIndex()){
+   const pick=add(pickers,'button','＋ '+name);pick.type='button'
+   pick.onclick=()=>window.acceptShortcut('app',id,name)
+   if(![name,id,...tasks.filter(t=>t.appId===id).map(t=>t.task)].join(' ').toLowerCase().includes(q))continue
+   const card=add(list,'article'),open=add(card,'button',name+' ↗')
+   open.className='launch-native';open.onclick=()=>launchApp(id)
+   add(card,'small',pin?'置顶应用':'任务中的应用')
+   add(card,'button',pin?'取消置顶':'置顶').onclick=()=>pinApp(id,name,pin)
+   add(card,'button','用于任务').onclick=()=>{
+     tabs[0].click();advanced.open=true;window.acceptShortcut('app',id,name)
+     if(!editing&&!fields.task.value.trim())fields.task.value=name
+     fields.task.focus();fields.task.select()
+   }
+ }
+}
 function toolIndex(){
  const map=new Map()
  for(const item of pinned)if(validDestination(item.url))map.set(item.url,{...item,pinned:true,tasks:[]})
@@ -274,7 +352,7 @@ function decorateLabels(){
 }
 function drawTools(){
  const q=$('tool-query').value.toLowerCase().trim(),list=$('tool-list')
- list.replaceChildren();pickers.replaceChildren()
+ list.replaceChildren();pickers.replaceChildren();drawApps(q,list)
  for(const item of toolIndex()){
    const {name,url}=item
    const pick=add(pickers,'button','＋ '+name);pick.type='button';pick.title=url
@@ -292,7 +370,7 @@ function drawTools(){
      fields.task.focus();fields.task.select()
    }
  }
- if(!list.children.length)add(list,'p',q?'没有匹配的工具。':'收藏网址，或在任务的详细模式里粘贴链接，就会显示在这里。')
+ if(!list.children.length)add(list,'p',q?'没有匹配的工具。':'置顶一个常用应用，或收藏一个网址。')
 }
 $('tool-query').oninput=drawTools
 $('tool-save').onclick=()=>{
@@ -326,7 +404,7 @@ function expandForm(open){
 }
 toggle.onclick=()=>{expandForm(form.hidden);if(!form.hidden)fields.task.focus()}
 const originalEdit=edit
-edit=t=>{if(page===1)expandForm(true);dest.setCustomValidity('');originalEdit(t);showTiming(true);dest.value=t.shortcut||''}
+edit=t=>{if(page===1)expandForm(true);dest.setCustomValidity('');originalEdit(t);bindTask(t);showTiming(true);dest.value=t.shortcut||''}
 filters.id='filters';undo.id='undo';undo.hidden=true
 $('items').before(filters,empty);$('items').after(undo)
 const tabs=[...nav.children]
@@ -392,6 +470,7 @@ function decorate(){
  rows.forEach((row,i)=>{
    const t=tasks[i],tools=add(row,'div');tools.className='tools'
    let more
+   if(appId(t.appId))add(tools,'button',(t.appName||'打开应用')+' ↗').onclick=()=>launchApp(t.appId)
    if(/^[0-9a-f-]{36}$/.test(t.inbox||'')){
     add(tools,'button','查看资料').onclick=()=>location.href='growth-inbox://item/'+t.inbox
    }
@@ -592,7 +671,7 @@ function reviewBackup(encoded){
  const record=x=>x&&typeof x==='object'&&!Array.isArray(x)
  const date=x=>typeof x==='string'&&/^\d{4}-\d\d-\d\d$/.test(x)&&new Date(x).toISOString().slice(0,10)===x
  const check=ok=>{if(!ok)throw Error()}
- const merged=tasks.slice(),journal={...notes},tools=pinned.slice(),writes=[]
+ const merged=tasks.slice(),journal={...notes},tools=pinned.slice(),apps=appPins.slice(),writes=[]
  let skipped=0
  try{
   const b=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))))
@@ -607,6 +686,8 @@ function reviewBackup(encoded){
    check((!t.day||date(t.day))&&(!t.hour||/^([01]\d|2[0-3]):[0-5]\d$/.test(t.hour)))
    check(Array.isArray(t.steps)&&t.steps.every(s=>record(s)&&typeof s.name==='string'&&typeof s.done==='boolean'))
    check(t.shortcut.split('\n').every(s=>!s.trim()||validDestination(s.trim())))
+   if(appId(x.appId)&&typeof x.appName==='string'){t.appId=x.appId;t.appName=x.appName.slice(0,100)}
+   if(fileId(x.inbox)){t.inbox=x.inbox;t.fileName=String(x.fileName||'已关联资料').slice(0,100)}
    t.id=x.id??('legacy-'+JSON.stringify([t.task,t.day,t.hour]))
    check((typeof t.id==='string'&&t.id.length)||Number.isSafeInteger(t.id))
    if(ids.has(String(t.id))){skipped++;continue}
@@ -620,14 +701,18 @@ function reviewBackup(encoded){
    check(record(p)&&typeof p.name==='string'&&typeof p.url==='string'&&validDestination(p.url))
    if(tools.some(x=>x.url===p.url))skipped++;else tools.push({name:p.name,url:p.url})
   }
+  for(const a of b.appPins??[]){
+   check(record(a)&&appId(a.id)&&typeof a.name==='string')
+   if(!apps.some(x=>x.id===a.id))apps.push({id:a.id,name:a.name.slice(0,100)})
+  }
   if(b.focus!=null){check(record(b.focus));if(Object.keys(b.focus).length&&!Object.keys(get('focus',{})).length)writes.push(['focus',b.focus])}
  }catch{return alert('文件格式或内容无效，未导入。请选择安卓本地导出的 JSON 备份。')}
- const n=merged.length-tasks.length,m=Object.keys(journal).length-Object.keys(notes).length,p=tools.length-pinned.length
+ const n=merged.length-tasks.length,m=Object.keys(journal).length-Object.keys(notes).length,p=tools.length-pinned.length+apps.length-appPins.length
  if(!n&&!m&&!p&&!writes.length)return alert('没有需要新增的记录，本机数据保持不变。')
  if(!confirm('合并到本机？\n新增任务 '+n+' 项、笔记 '+m+' 天、常用工具 '+p+' 个。'+(writes.length?'含旧版专注记录。':'')+'\n跳过重复记录 '+skipped+' 条，保留本机版本。请只恢复可信文件。'))return
  if(n)writes.push([key,merged])
  if(m)writes.push(['journal',journal])
- if(p)writes.push(['pinnedTools',tools])
+ if(p)writes.push(['pinnedTools',tools],[appPinsKey,apps])
  const previous=[]
  try{
   for(const [k,v] of writes){
@@ -638,7 +723,7 @@ function reviewBackup(encoded){
   for(const [k,v] of previous)v===null?localStorage.removeItem(k):localStorage.setItem(k,v)
   return alert('保存失败，已取消合并。请检查存储空间。')
  }
- tasks.splice(0,tasks.length,...merged);Object.assign(notes,journal);pinned=tools
+ tasks.splice(0,tasks.length,...merged);Object.assign(notes,journal);pinned=tools;appPins=apps
  render();drawGoals();review();alert('恢复完成，数据仅保存到本机。')
 }
 

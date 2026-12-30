@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.aaaacacia.growthworkbench" android:versionCode="32" android:versionName="4.0.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.aaaacacia.growthworkbench" android:versionCode="33" android:versionName="4.1.0">
  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
  <uses-permission android:name="android.permission.READ_CALENDAR"/>
  <uses-permission android:name="android.permission.WRITE_CALENDAR"/>
@@ -6,6 +6,9 @@
  <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.INTERNET"/>
+ <queries>
+  <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
+ </queries>
  <application android:label="成长工作台" android:allowBackup="false" android:icon="@drawable/icon" android:networkSecurityConfig="@xml/network" android:theme="@android:style/Theme.Material.Light.NoActionBar">
   <activity android:name=".Inbox" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden"/>
   <activity android:name=".Inbox$Share" android:label="成长工作台 · 随手收集" android:exported="true" android:excludeFromRecents="true" android:configChanges="orientation|screenSize|keyboardHidden" android:theme="@android:style/Theme.Translucent.NoTitleBar">

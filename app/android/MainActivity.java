@@ -199,6 +199,69 @@ public class MainActivity extends Activity {
         String payload=android.util.Base64.encodeToString((parts==null?"null":parts.toString()).getBytes(java.nio.charset.StandardCharsets.UTF_8),android.util.Base64.NO_WRAP);
         web.evaluateJavascript("window.cardResult?.('"+ticket+"',JSON.parse(new TextDecoder().decode(Uint8Array.from(atob('"+payload+"'),c=>c.charCodeAt(0)))),"+org.json.JSONObject.quote(message)+")",null);
     }
+    private Intent launcher(){
+        return new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+    }
+    private void openShortcut(String pkg){
+        if(!pkg.matches("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")||pkg.equals(getPackageName()))return;
+        try{
+            Intent launch=launcher().setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+            startActivity(launch);
+        }catch(RuntimeException e){toast("应用不可用，请检查是否已安装或重新关联");}
+    }
+    private void selectShortcut(WebView web,String kind){
+        boolean document=kind.equals("file");
+        if(!document&&!kind.equals("pin")&&!kind.equals("app"))return;
+        java.util.Map<String,String> options=new java.util.LinkedHashMap<>();
+        if(document){
+            for(String id:Inbox.records(this).getAll().keySet()){
+                org.json.JSONObject o=Inbox.get(this,id);
+                if(o!=null)options.put(id,o.optString("name")+" · "+o.optString("kind"));
+            }
+        }else{
+            android.content.pm.PackageManager pm=getPackageManager();
+            for(android.content.pm.ResolveInfo r:pm.queryIntentActivities(launcher(),0)){
+                String pkg=r.activityInfo.packageName;
+                if(r.activityInfo.exported&&!pkg.equals(getPackageName()))options.put(pkg,r.loadLabel(pm).toString());
+            }
+        }
+        if(options.isEmpty()){toast(document?"请先在随手收集导入资料":"没有可启动的应用");return;}
+        java.util.List<String> keys=new java.util.ArrayList<>(options.keySet());
+        java.text.Collator collator=java.text.Collator.getInstance(java.util.Locale.CHINA);
+        keys.sort((a,b)->collator.compare(options.get(a),options.get(b)));
+        LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(dp(16),0,dp(16),0);
+        EditText search=new EditText(this);search.setSingleLine(true);search.setHint(document?"搜索资料名称":"搜索应用名称或包名");box.addView(search);
+        ListView list=new ListView(this);box.addView(list,new LinearLayout.LayoutParams(-1,dp(310)));
+        java.util.List<String> ids=new java.util.ArrayList<>();
+        ArrayAdapter<String> labels=new ArrayAdapter<>(this,android.R.layout.simple_list_item_1);
+        list.setAdapter(labels);labels.setNotifyOnChange(false);
+        Runnable filter=()->{
+            String query=search.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
+            ids.clear();labels.setNotifyOnChange(false);labels.clear();
+            for(String id:keys){
+                String name=options.get(id);
+                if(!(name+" "+id).toLowerCase(java.util.Locale.ROOT).contains(query))continue;
+                ids.add(id);labels.add(name);
+            }
+            labels.notifyDataSetChanged();
+        };
+        filter.run();
+        search.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int i,int n,int m){}
+            public void onTextChanged(CharSequence s,int i,int n,int m){}
+            public void afterTextChanged(android.text.Editable s){filter.run();}
+        });
+        AlertDialog d=new AlertDialog.Builder(this).setTitle(document?"关联本机资料":kind.equals("pin")?"置顶应用":"关联应用")
+            .setView(box).setNegativeButton("取消",null).show();
+        list.setOnItemClickListener((p,v,i,l)->{
+            d.dismiss();
+            if(!LOCAL.equals(web.getUrl()))return;
+            String id=ids.get(i);
+            org.json.JSONArray data=new org.json.JSONArray().put(kind).put(id).put(options.get(id));
+            String encoded=android.util.Base64.encodeToString(data.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8),android.util.Base64.NO_WRAP);
+            web.evaluateJavascript("window.acceptShortcut(...JSON.parse(new TextDecoder().decode(Uint8Array.from(atob('"+encoded+"'),c=>c.charCodeAt(0)))))",null);
+        });
+    }
     private void drawer(){
         Dialog d=new Dialog(this,android.R.style.Theme_Material_Light_NoActionBar);
         Window win=d.getWindow();win.setGravity(Gravity.END);
@@ -219,14 +282,14 @@ public class MainActivity extends Activity {
             }
             final int index=i;
             String text=sections[mode][i];
-            if(text.equals("工具中心"))text="打开常用网址";
+            if(text.equals("工具中心"))text=mode==0?"应用与网址":"打开常用网址";
             if(text.equals("智能周计划"))text="安排未来七天";
             if(text.equals("长期目标"))text="拆解长期目标";
             if(text.equals("任务收集箱"))text="粘贴多条任务";
             TextView item=action(text,0xffffffff,0xff16233f,()->{d.dismiss();navigate(index);});
             LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
             params.topMargin=dp(7);
-            boolean common=i<daily||(mode==0&&i==7);
+            boolean common=i<daily||(mode==0&&(i==7||i==3));
             (common?box:extra).addView(item,params);
             if(common)animateIn(item,12,0,18*i);
         }
@@ -266,7 +329,7 @@ public class MainActivity extends Activity {
           "写下“做两道高数题”，点添加。默认安排今天，点「今天」改时间，点「行动卡」拆成小步骤。",
           "点右上角 ☰，本地选日程，云端选日历。也可长按桌面添加「今日待办」，点圆圈完成，点文字打开。",
           "在复盘写下一条收获。需要工具关联和提醒时，再从 ☰ → 更多打开进阶指引。",
-          "本地 → ☰ → 进阶工具 → 打开常用网址。任务中的链接会自动汇总，常用的点置顶。",
+          "本地 → ☰ → 应用与网址。点置顶应用或收藏网址，点「用于任务」即可关联。",
           "本地计划展开「更多」可关联多个工具。想分阶段安排，打开 ☰ → 进阶工具 → 拆解长期目标，填名称和日期，预览后确认。",
           "顶部提醒可以开启全天清单或定时通知。已设日历提醒的事项不必再设一次。"
         };
@@ -328,6 +391,14 @@ public class MainActivity extends Activity {
             }
             @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest req){
                 String url=req.getUrl().toString();
+                if(local&&LOCAL.equals(w.getUrl())&&req.isForMainFrame()&&req.hasGesture()&&url.startsWith("growth-tools://")){
+                    String value=req.getUrl().getLastPathSegment();
+                    if(value!=null){
+                        if("pick".equals(req.getUrl().getHost()))selectShortcut(w,value);
+                        if("open".equals(req.getUrl().getHost()))openShortcut(value);
+                    }
+                    return true;
+                }
                 if(local&&req.isForMainFrame()&&req.hasGesture()&&url.startsWith("growth-card://split/")){
                     actionCard(w,url.substring("growth-card://split/".length()));return true;
                 }
@@ -521,7 +592,7 @@ public class MainActivity extends Activity {
         }));
     }
     private void menu(){
-        new AlertDialog.Builder(this).setTitle("成长工作台  4.0.0").setItems(new String[]{"刷新当前页面","备份、恢复与回收站","使用手册","系统日历提醒","基础指引","检查更新","前往 GitHub 下载","配置云端地址","进阶指引"},(d,i)->{
+        new AlertDialog.Builder(this).setTitle("成长工作台  4.1.0").setItems(new String[]{"刷新当前页面","备份、恢复与回收站","使用手册","系统日历提醒","基础指引","检查更新","前往 GitHub 下载","配置云端地址","进阶指引"},(d,i)->{
             if(i==5)checkUpdate();
             if(i==6)downloads();
             if(i==7)configure();
@@ -567,7 +638,7 @@ public class MainActivity extends Activity {
         if(result!=RESULT_OK||data==null||data.getData()==null||!localReady())return;
         if(req==11){readBackup(data);return;}
         if(req!=10)return;
-        pages[0].evaluateJavascript("({format:'growth-local-2.9',pinnedTools:JSON.parse(localStorage.getItem('pinnedTools')||'[]'),tasks:JSON.parse(localStorage.getItem('growth-portable-1')||'[]'),notes:JSON.parse(localStorage.getItem('journal')||'{}'),focus:JSON.parse(localStorage.getItem('focus')||'{}')})",value->{
+        pages[0].evaluateJavascript("({format:'growth-local-2.9',appPins:JSON.parse(localStorage.getItem('local-app-pins-v1')||'[]'),pinnedTools:JSON.parse(localStorage.getItem('pinnedTools')||'[]'),tasks:JSON.parse(localStorage.getItem('growth-portable-1')||'[]'),notes:JSON.parse(localStorage.getItem('journal')||'{}'),focus:JSON.parse(localStorage.getItem('focus')||'{}')})",value->{
             try(OutputStream stream=getContentResolver().openOutputStream(data.getData())){
                 if(value==null||!value.startsWith("{"))throw new IOException();
                 stream.write(value.getBytes("UTF-8"));stream.flush();toast("本地备份已保存");
