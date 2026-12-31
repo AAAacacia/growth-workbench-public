@@ -38,8 +38,8 @@ final class CalendarLink {
             running=true;
             worker.execute(()->{
                 try{
-                    int count=sync(new JSONArray(raw),id,mode);
-                    handler.post(()->{if(last.isEmpty())notice(count==0?"已关联，请给任务设置未来的日期和时间":"日历已同步 · "+count+" 项将来日程");last=raw;});
+                    sync(new JSONArray(raw),id,mode);
+                    handler.post(()->{last=raw;});
                 }catch(Exception e){
                     pref.edit().remove("calendar"+mode).apply();
                     handler.post(()->notice("同步已暂停，请检查日历权限、可写日历和提醒设置"));
@@ -162,7 +162,7 @@ final class CalendarLink {
     }
     private void link(long id){
         pref.edit().putLong("calendar"+chosen,id).apply();
-        last="";resume();
+        notice("日历已关联，定时任务会在打开工作台时同步");last="";resume();
         if(!pref.getBoolean("askedSummary",false)&&!pref.getBoolean("summary",false)){
             pref.edit().putBoolean("askedSummary",true).apply();
             new AlertDialog.Builder(app).setTitle("在通知栏显示今日待办？").setMessage("展示当前模式未完成的任务名称和时间。")

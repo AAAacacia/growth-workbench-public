@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.aaaacacia.growthworkbench" android:versionCode="36" android:versionName="4.2.2">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.aaaacacia.growthworkbench" android:versionCode="37" android:versionName="4.3.0">
  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
  <uses-permission android:name="android.permission.READ_CALENDAR"/>
  <uses-permission android:name="android.permission.WRITE_CALENDAR"/>

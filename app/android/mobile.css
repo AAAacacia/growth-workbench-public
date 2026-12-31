@@ -59,3 +59,14 @@ body #auth-view .auth-toggle{color:#353895}
  #workspace #journal-panel .mobile-fold #coach-review{border:0;padding:0}
  #workspace .mobile-fold #coach-review>div:first-child>strong{display:none}
 }
+
+@media(max-width:760px){
+ body #workspace,body #workspace :is(button,input,textarea,select),body #workspace .view-header h1{font-family:"Noto Sans CJK SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+ #workspace .view-header :is(h1,#tasks-title,#review-title,#week-title,#today-title){font-size:1.4rem;line-height:1.35;letter-spacing:.015em;font-weight:700}
+ #workspace .view-header .today-identity p,#workspace #catalog-count,#workspace .task-list .task-meta{font-size:.8125rem;line-height:1.55;color:var(--muted)}
+ #workspace .task-list .task-content .task-name,#workspace #journal-text{font-size:.9375rem;line-height:1.6}
+ #workspace :is(.journal-title,.panel-heading h2,#mobile-agenda h2){font-size:1.0625rem;font-weight:650}
+ #workspace .view-header .page-tools,#workspace .mobile-fold>summary{color:#106b63;font-size:.875rem}
+ #workspace .priority-high{color:#8c4800;background:#fff0d5}
+ #workspace .week-day-select[aria-pressed="true"]{background:#086859;color:white}
+}

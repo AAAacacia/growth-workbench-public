@@ -104,22 +104,109 @@ public class TodayWidget extends AppWidgetProvider {
             }
             if(getIntent().hasExtra("row")){run("");return;}
             if(getIntent().hasExtra("inbox")){run(getIntent().getStringExtra("taskName"));return;}
-            EditText field=new EditText(this);
-            field.setSingleLine(true);field.setHint("写一件今天要做的事");
+            showComposer();
+        }
+        private String hour="";
+        private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+        private android.graphics.drawable.GradientDrawable surface(int color,int radius){
+            android.graphics.drawable.GradientDrawable shape=new android.graphics.drawable.GradientDrawable();
+            shape.setColor(color);shape.setCornerRadius(dp(radius));return shape;
+        }
+        private TextView label(Context c,String text,int size,int color){
+            TextView view=new TextView(c);
+            view.setText(text);view.setTextSize(size);view.setTextColor(color);
+            view.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
+            return view;
+        }
+        private Button button(Context c,String name,int fg,int bg){
+            Button b=new Button(c);
+            b.setAllCaps(false);b.setText(name);b.setTextSize(14);b.setTextColor(fg);
+            b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(dp(46));b.setMinimumHeight(dp(46));
+            b.setPadding(dp(6),0,dp(6),0);
+            b.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x308596ae),surface(bg,14),null));
+            b.setStateListAnimator(null);
+            return b;
+        }
+        private void part(LinearLayout row,View v,float weight){
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,weight);
+            if(row.getChildCount()>0)lp.leftMargin=dp(6);
+            row.addView(v,lp);
+        }
+        private void showComposer(){
+            boolean dark=(getResources().getConfiguration().uiMode&48)==32;
+            int theme=dark?android.R.style.Theme_Material_Dialog_NoActionBar:android.R.style.Theme_Material_Light_Dialog_NoActionBar;
+            int paper=dark?0xff142337:0xfffbfcff,ink=dark?0xfff1f6ff:0xff152943,
+                soft=dark?0xff20344b:0xffedf2f8,muted=dark?0xffb6c7dd:0xff536782,
+                green=dark?0xff6ae3c4:0xff006856,amber=dark?0xffffce80:0xff93520a;
+            Dialog sheet=new Dialog(this,theme);
+            Context c=sheet.getContext();
+            LinearLayout box=new LinearLayout(c);box.setOrientation(LinearLayout.VERTICAL);
+            box.setPadding(dp(20),dp(18),dp(20),dp(18));box.setBackground(surface(paper,24));
+            LinearLayout heading=new LinearLayout(c);heading.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            part(heading,label(c,"新建任务",21,ink),1);
+            TextView account=label(c,user.isEmpty()?"本地":"云端 · "+user,13,green);
+            account.setSingleLine();account.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            account.setGravity(android.view.Gravity.END);part(heading,account,1);
+            box.addView(heading);
+            EditText field=new EditText(c);
+            field.setSingleLine(true);field.setHint("要做什么？");field.setTextSize(16);
+            field.setTextColor(ink);field.setHintTextColor(muted);field.setBackground(surface(soft,14));
+            field.setPadding(dp(14),dp(14),dp(14),dp(14));
             field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(240)});
             field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
-            AlertDialog dialog=new AlertDialog.Builder(this).setTitle(user.isEmpty()?"本地 · 添加到今天":"云端 · "+user+" · 今天")
-                .setView(field).setPositiveButton("添加",null).setNegativeButton("取消",(d,i)->finish())
-                .setOnCancelListener(d->finish()).create();
-            dialog.show();
-            dialog.getButton(-1).setOnClickListener(v->{
+            LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2);
+            fp.setMargins(0,dp(16),0,dp(10));box.addView(field,fp);
+            LinearLayout options=new LinearLayout(c);
+            Button today=button(c,"今天",ink,soft),tomorrow=button(c,"明天",ink,soft);
+            String hint=user.isEmpty()?"设时间":"设截止时间";
+            Button clock=button(c,hint,amber,soft),clear=button(c,"×",muted,soft);
+            clear.setContentDescription("清除时间");clear.setVisibility(View.GONE);
+            part(options,today,1);part(options,tomorrow,1);part(options,clock,1.7f);part(options,clear,.8f);
+            box.addView(options);
+            LocalDate base=LocalDate.now();
+            Runnable refresh=()->{
+                for(Button b:new Button[]{today,tomorrow}){
+                    boolean active=b.isSelected();
+                    b.setTextColor(active?paper:ink);
+                    b.setBackground(surface(active?green:soft,14));
+                }
+            };
+            today.setSelected(true);refresh.run();
+            View.OnClickListener choose=v->{today.setSelected(v==today);tomorrow.setSelected(v==tomorrow);refresh.run();};
+            today.setOnClickListener(choose);tomorrow.setOnClickListener(choose);
+            clock.setOnClickListener(v->{
+                java.time.LocalTime t=hour.isEmpty()?java.time.LocalTime.now().plusMinutes(30):java.time.LocalTime.parse(hour);
+                new TimePickerDialog(this,theme,(picker,h,m)->{
+                    hour=String.format(java.util.Locale.ROOT,"%02d:%02d",h,m);
+                    clock.setText(hour);clear.setVisibility(View.VISIBLE);
+                },t.getHour(),t.getMinute(),true).show();
+            });
+            clear.setOnClickListener(v->{hour="";clock.setText(hint);clear.setVisibility(View.GONE);});
+            LinearLayout actions=new LinearLayout(c);actions.setPadding(0,dp(18),0,0);
+            Button cancel=button(c,"取消",muted,paper),add=button(c,"添加任务",paper,green);
+            part(actions,cancel,1);part(actions,add,2);box.addView(actions);
+            ScrollView scroller=new ScrollView(c);scroller.addView(box);
+            sheet.setContentView(scroller);sheet.setOnCancelListener(d->finish());
+            cancel.setOnClickListener(v->sheet.cancel());
+            add.setOnClickListener(v->{
                 String title=field.getText().toString().trim();
                 if(title.isEmpty()){field.setError("请填写任务");return;}
-                dialog.dismiss();run(title);
+                LocalDate plan=tomorrow.isSelected()?base.plusDays(1):base;
+                if(!hour.isEmpty()&&!plan.atTime(java.time.LocalTime.parse(hour)).isAfter(java.time.LocalDateTime.now())){
+                    field.setError("时间已过，请换个时间或选明天");return;
+                }
+                getIntent().putExtra("day",base.toString()).putExtra("planDay",plan.toString());
+                sheet.dismiss();run(title);
             });
-            field.setOnEditorActionListener((v,i,e)->{if(i!=6)return false;dialog.getButton(-1).performClick();return true;});
-            field.requestFocus();
-            dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+            field.setOnEditorActionListener((v,i,e)->{if(i!=6)return false;add.performClick();return true;});
+            android.view.Window w=sheet.getWindow();
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+            w.setGravity(android.view.Gravity.BOTTOM);w.setDimAmount(.36f);
+            w.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|
+                android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+            field.requestFocus();sheet.show();
+            w.setLayout(Math.min(dp(460),getResources().getDisplayMetrics().widthPixels-dp(20)),-2);
         }
         private void run(String title){
             if(started)return;
@@ -158,7 +245,8 @@ public class TodayWidget extends AppWidgetProvider {
                     .put("id",java.util.UUID.randomUUID().toString()).put("day",getIntent().getStringExtra("day"));
                 if(getIntent().hasExtra("offset"))args.put("readOnly",true);
                 if(getIntent().hasExtra("inbox"))args.put("inbox",getIntent().getStringExtra("inbox"));
-                if(getIntent().hasExtra("inbox")&&getIntent().hasExtra("planDay"))args.put("planDay",getIntent().getStringExtra("planDay"));
+                if(!hour.isEmpty())args.put("hour",hour);
+                if(getIntent().hasExtra("planDay"))args.put("planDay",getIntent().getStringExtra("planDay"));
                 if(getIntent().hasExtra("row"))args.put("row",new JSONArray(getIntent().getStringExtra("row")));
                 String code=new java.util.Scanner(in,"UTF-8").useDelimiter("\\A").next();
                 String token="w"+java.util.UUID.randomUUID().toString().replace("-","");

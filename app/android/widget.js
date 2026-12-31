@@ -4,6 +4,11 @@ async function widgetUpdate(input){
  const time=new Date()
  const today=[time.getFullYear(),String(time.getMonth()+1).padStart(2,'0'),String(time.getDate()).padStart(2,'0')].join('-')
  if(today!==day)throw Error('expired')
+ const planned=input.planDay??day
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(planned)||planned<today||!Number.isFinite(Date.parse(planned))||new Date(planned).toISOString().slice(0,10)!==planned)throw Error('expired')
+ const hour=input.hour||''
+ if(hour&&!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(hour))throw Error('invalid time')
+ if(hour&&new Date(planned+'T'+hour)<=time)throw Error('expired')
  if(!user){
   const live=typeof tasks!=='undefined'
   if(live&&(blocked||editing))throw Error('editing')
@@ -17,10 +22,8 @@ async function widgetUpdate(input){
    matches[0].done=true
    for(const s of matches[0].steps||[])s.done=true
   }else {
-   const planned=input.inbox&&input.planDay!=null?input.planDay:day
-   if(!/^\d{4}-\d{2}-\d{2}$/.test(planned)||planned<today||!Number.isFinite(Date.parse(planned))||new Date(planned).toISOString().slice(0,10)!==planned)throw Error('expired')
    if(input.inbox&&rows.some(t=>t.inbox===input.inbox&&t.day===planned&&!t.done))throw Error('scheduled')
-   rows.unshift({id,day:planned,task:title,...(input.inbox?{inbox:input.inbox}:{}),done:false,steps:[],hour:'',goal:'',group:'',memo:'',shortcut:''})
+   rows.unshift({id,day:planned,task:title,...(input.inbox?{inbox:input.inbox}:{}),done:false,steps:[],hour,goal:'',group:'',memo:'',shortcut:''})
   }
   localStorage.setItem(key,JSON.stringify(rows))
   if(live){
@@ -43,6 +46,6 @@ async function widgetUpdate(input){
   const found=(await pending()).filter(t=>t[0]===row[0]&&t[1]===row[1]&&(!row[2]||row[2]===t[2]))
   if(found.length!==1)throw Error('changed')
   await api('/'+encodeURIComponent(found[0][2]),'PATCH',{completed:true,completionDate:day})
- }else await api('','POST',{id,title,plannedDate:day})
+ }else await api('','POST',{id,title,plannedDate:planned,...(hour?{dueDate:planned,dueTime:hour}:{})})
  return pending()
 }
