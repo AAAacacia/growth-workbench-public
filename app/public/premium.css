@@ -1198,3 +1198,21 @@ background:radial-gradient(ellipse at 78% 120%,var(--glow),transparent 46%),line
  #workspace #coach-review .coach-actions button{background:transparent;box-shadow:none;border:0;text-align:left}
  #workspace #tasks-view .empty-state{background:transparent;border:0}
 }
+
+@media(max-width:760px){
+ #workspace #tasks-view .catalog-query{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+ #workspace #tasks-view .catalog-search{grid-column:1;min-width:0}
+ #workspace #tasks-view .catalog-view-switch{grid-column:1/-1;justify-self:end}
+ #workspace #tasks-view #catalog-filter-toggle{padding-inline:10px;background:transparent}
+ #workspace #review-view .today-identity p,#workspace #journal-summary-date{display:none}
+ #workspace #journal-panel .journal-summary{padding:0 0 8px}
+ #workspace #journal-text{height:clamp(105px,17vh,170px)}
+ #workspace :is(#tasks-view,#week-view,#review-view):not([hidden]){row-gap:10px}
+ #workspace .mobile-fold{border-top:1px solid var(--line);margin-top:6px}
+ #workspace .mobile-fold>summary{display:flex;align-items:center;justify-content:space-between;min-height:46px;color:var(--primary);font-size:15px;font-weight:650;cursor:pointer}
+ #workspace .mobile-fold>summary::-webkit-details-marker{display:none}
+ #workspace .mobile-fold>summary::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin-right:8px}
+ #workspace .mobile-fold[open]>summary::after{transform:rotate(225deg)}
+ #workspace #journal-panel .mobile-fold #coach-review{border:0;padding:0}
+ #workspace .mobile-fold #coach-review>div:first-child>strong{display:none}
+}

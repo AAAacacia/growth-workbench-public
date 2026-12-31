@@ -24,6 +24,9 @@ foreach($style in 'styles','guide','premium'){
 $manual=$manual -replace '(?s)<header class="guide-header">.*?</header>','' -replace '<a href="/">.*?</a>',''
 Set-Content "$assets\guide.html" $manual -Encoding utf8NoBOM
 Copy-Item "$PSScriptRoot\mobile.css" $assets
+$mobileScript=[regex]::Match([IO.File]::ReadAllText("$PSScriptRoot\..\public\app.js"),'(?s)// BEGIN mobile disclosures.*?// END mobile disclosures')
+if(!$mobileScript.Success){throw 'Missing mobile disclosures'}
+Set-Content "$assets\mobile-folds.js" $mobileScript.Value -Encoding utf8NoBOM
 Copy-Item "$PSScriptRoot\widget.js" $assets
 Copy-Item "$PSScriptRoot\res" -Destination $work -Recurse
 Copy-Item "$PSScriptRoot\AndroidManifest.xml" -Destination $work
@@ -47,7 +50,7 @@ try{
  if(!(Test-Path $store)){
   Invoke-AndroidTool "$bin\keytool.exe" -genkeypair -alias workbench -keyalg RSA -keysize 3072 -validity 10000 -dname 'CN=Growth Workbench' -storetype PKCS12 -keystore $store '-storepass:env' GROWTH_SIGN
  }
- $apk=Join-Path $work 'GrowthWorkbench-4.2.1-android.apk'
+ $apk=Join-Path $work 'GrowthWorkbench-4.2.2-android.apk'
  Invoke-AndroidTool "$bin\java.exe" -jar "$tools\lib\apksigner.jar" sign --ks $store --ks-pass env:GROWTH_SIGN --out $apk "$work\aligned.apk"
  Invoke-AndroidTool "$bin\java.exe" -jar "$tools\lib\apksigner.jar" verify --verbose --print-certs $apk
  Invoke-AndroidTool "$tools\aapt2.exe" dump badging $apk|Select-Object -First 5

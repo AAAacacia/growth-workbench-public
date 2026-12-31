@@ -1860,3 +1860,37 @@ api("/api/me").then(({ user, registrationOpen = true, inviteRequired = false }) 
 }).catch((error) => {
   if (state.accountVersion === initialAccountVersion) message("auth-message", error.message);
 });
+
+// BEGIN mobile disclosures
+;(() => {
+  const screen = matchMedia('(max-width: 760px)');
+  const coach = document.querySelector('#coach-review');
+  const dates = document.querySelector('#time-blocks-calendar .time-blocks-date-controls');
+  function fold(node, label, after) {
+    if (!node || node.closest('.mobile-fold')) return;
+    const marker = document.createComment(label);
+    node.before(marker);
+    const box = document.createElement('details');
+    box.className = 'mobile-fold';
+    const summary = document.createElement('summary');
+    summary.textContent = label;
+    box.append(summary);
+    function sync() {
+      if (screen.matches) {
+        (after || marker).after(box);
+        box.append(node);
+      } else {
+        marker.after(node);
+        box.remove();
+      }
+    }
+    sync();
+    screen.addListener(sync);
+  }
+  if (!document.documentElement.hasAttribute('data-mobile-folds') && coach && dates) {
+    document.documentElement.setAttribute('data-mobile-folds', '');
+    fold(coach, 'AI 帮我复盘', coach.closest('form'));
+    fold(dates, '跳转日期');
+  }
+})();
+// END mobile disclosures

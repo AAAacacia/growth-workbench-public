@@ -387,6 +387,12 @@ public class MainActivity extends Activity {
             @Override public void onPageFinished(WebView w,String url){
                 if(local){refreshTitle();return;}
                 if(!allowed(url))return;
+                try(BufferedReader reader=new BufferedReader(new InputStreamReader(getAssets().open("mobile-folds.js"),"UTF-8"))){
+                    StringBuilder script=new StringBuilder();
+                    String line;
+                    while((line=reader.readLine())!=null)script.append(line).append('\n');
+                    w.evaluateJavascript(script.toString(),null);
+                }catch(IOException ignored){}
                 w.evaluateJavascript("(()=>{if(document.getElementById('mobile-theme'))return;const l=document.createElement('link');l.id='mobile-theme';l.rel='stylesheet';l.href='/__android-ui.css';document.head.append(l)})()",null);
             }
             @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest req){
@@ -592,7 +598,7 @@ public class MainActivity extends Activity {
         }));
     }
     private void menu(){
-        new AlertDialog.Builder(this).setTitle("成长工作台  4.2.1").setItems(new String[]{"刷新当前页面","备份、恢复与回收站","使用手册","系统日历提醒","基础指引","检查更新","前往 GitHub 下载","配置云端地址","进阶指引"},(d,i)->{
+        new AlertDialog.Builder(this).setTitle("成长工作台  4.2.2").setItems(new String[]{"刷新当前页面","备份、恢复与回收站","使用手册","系统日历提醒","基础指引","检查更新","前往 GitHub 下载","配置云端地址","进阶指引"},(d,i)->{
             if(i==5)checkUpdate();
             if(i==6)downloads();
             if(i==7)configure();
