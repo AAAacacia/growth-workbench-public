@@ -302,6 +302,7 @@ public class TodayWidget extends AppWidgetProvider {
                     JSONArray rows=Reminder.sorted(new JSONArray(raw));
                     show(this,user.isEmpty()?0:1,rows,user,getIntent().getIntExtra("offset",0));
                     if(getIntent().hasExtra("offset")){finish();return;}
+                    if(getIntent().hasExtra("inbox"))Inbox.processed(this,getIntent().getStringExtra("inbox"));
                     try{Reminder.today(this,user.isEmpty()?0:1,rows,user);}catch(Exception ignored){}
                     end(getIntent().getBooleanExtra("defer",false)?"已移到明天":getIntent().hasExtra("row")?"已完成":getIntent().hasExtra("planDay")?"已安排到 "+getIntent().getStringExtra("planDay"):"已添加到今天");
                 }catch(Exception e){end(raw.contains("fixed")?"有固定时段或截止日期不晚于今天，请进入任务详情调整":raw.contains("scheduled")?"这份资料已安排在所选日期，保留原任务":raw.contains("expired")?"日期已变化，请点标题刷新":raw.contains("changed")?"任务已变化或同名，请打开工作台核对":"请检查登录、网络或未保存的编辑，刷新后核对");}

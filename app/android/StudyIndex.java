@@ -87,7 +87,7 @@ final class StudyIndex {
         return (a==0?"":"…")+text.substring(a,b)+(b==text.length()?"":"…");
     }
     // Only propose a date when one complete calendar date is tied to an action.
-    private static final Pattern ACTION=Pattern.compile("截止|截至|最迟|限时|提交|上交|交作业|缴交|报名|deadline",Pattern.CASE_INSENSITIVE);
+    private static final Pattern ACTION=Pattern.compile("截止|截至|最迟|限时|提交|上交|交作业|缴交|报名|上传|填写|回复|缴费|签署|deadline",Pattern.CASE_INSENSITIVE);
     private static final Pattern DATE=Pattern.compile("(?<![0-9])(?:(20[0-9]{2})[-./年])?([0-9]{1,2})(月|[-./])([0-9]{1,2})(?![0-9])日?");
     private static final Pattern RELATIVE=Pattern.compile("今天|明天|后天|今晚|明晚|(?:周|星期)[一二三四五六日天]");
     static String deadlineLine(String raw){
@@ -115,6 +115,31 @@ final class StudyIndex {
     }
 
     // Quote source fragments without converting relative dates.
+    // Relative suggestions are anchored to receipt, never to the day the item is opened.
+    private static final Pattern CHANGE=Pattern.compile("取消|作废|延期|推迟|改期|调整为|无需|不必|不用|已完成|已提交|暂缓|不要|未定|另行通知");
+    private static final Pattern REQUEST=Pattern.compile("(提交|上交|上传|缴交|报名|填写|回复|签署|缴费|参加|交作业)([^，。！？；、：:\\r\\n]{0,36})");
+    static boolean changed(String text){return CHANGE.matcher(text).find();}
+    static String actionTitle(String raw,String fallback){
+        if(CHANGE.matcher(raw).find())return "核对变更 · "+fallback;
+        String text=raw.replaceAll("(?i)https?://[^\\s，。！？；]+"," ");
+        Matcher match=REQUEST.matcher(text);
+        if(match.find()){
+            String title=clean(match.group()).replaceFirst("(截止|截至|最迟).*","").trim();
+            if(title.length()>match.group(1).length()&&!title.matches(".*(时间|方式|要求|材料如下|入口|链接|地址|须知).*"))return title;
+        }
+        return "查看 · "+fallback;
+    }
+    static java.time.LocalDate planDate(String raw,java.time.LocalDate received,java.time.LocalDate today){
+        if(CHANGE.matcher(raw).find())return null;
+        Matcher relative=RELATIVE.matcher(raw);
+        if(!relative.find())return proposal(raw,today);
+        String word=relative.group();
+        if(relative.find()||DATE.matcher(raw).find()||!deadlineLine(raw).contains(word))return null;
+        int days=word.startsWith("今")?0:word.startsWith("明")?1:word.equals("后天")?2:-1;
+        if(days<0)return null;
+        java.time.LocalDate date=received.plusDays(days);
+        return date.isBefore(today)?null:date;
+    }
     static final class Priority {
         final boolean important,urgent;
         final String reason;

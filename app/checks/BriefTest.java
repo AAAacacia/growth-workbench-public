@@ -6,6 +6,15 @@ import java.util.*;
 public class BriefTest {
     static void check(boolean pass){if(!pass)throw new AssertionError();}
     public static void main(String[] args)throws Exception{
+        java.time.LocalDate start=java.time.LocalDate.of(2026,12,31);
+        check(StudyIndex.actionTitle("请明天提交实验报告。","通知").equals("提交实验报告"));
+        check(StudyIndex.actionTitle("无需提交作业","通知").startsWith("核对变更"));
+        check(StudyIndex.planDate("明天提交实验报告",start,start).equals(start.plusDays(1)));
+        check(StudyIndex.planDate("明天提交实验报告",start,start.plusDays(1)).equals(start.plusDays(1)));
+        check(StudyIndex.planDate("明天提交实验报告",start,start.plusDays(2))==null);
+        check(StudyIndex.planDate("明天提交或后天提交",start,start)==null);
+        check(StudyIndex.planDate("明天提交已取消",start,start)==null);
+        check(StudyIndex.planDate("1月1日提交。明天报名",start,start)==null);
         List<String> files=Arrays.asList("讲义.pdf","私人.txt","图.png");
         check(StudyIndex.selected(files,new boolean[]{true,false,true}).equals(Arrays.asList("讲义.pdf","图.png")));
         check(StudyIndex.selected(files,new boolean[3]).isEmpty());

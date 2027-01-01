@@ -99,6 +99,9 @@ public class Inbox extends Activity {
             action.setGravity(Gravity.CENTER);action.setPadding(dp(4),dp(8),dp(4),dp(8));
         }
         ((LinearLayout.LayoutParams)pick.getLayoutParams()).rightMargin=dp(10);
+        pendingToggle=line(box,"",15,0xff086754,true);
+        pendingToggle.setMinHeight(dp(44));
+        pendingToggle.setOnClickListener(v->{pendingOnly=!pendingOnly;drawList();});
         tools(box);
         list=new LinearLayout(this);list.setOrientation(1);box.addView(list);refresh();
         String id=in.getStringExtra("item");
@@ -148,10 +151,36 @@ public class Inbox extends Activity {
     }
     private final Map<String,String> deadlines=new HashMap<>();
     private final Map<String,StudyIndex.Priority> priorities=new HashMap<>();
-    private boolean byPriority;
+    private boolean byPriority,pendingOnly;
+    private TextView pendingToggle;
+    private boolean pending(String id,JSONObject item){
+        return getSharedPreferences("inbox-status",0).getBoolean(id,item.optBoolean("queued",false));
+    }
+    static void processed(Context context,String id){
+        if(id!=null)context.getSharedPreferences("inbox-status",0).edit().putBoolean(id,false).apply();
+    }
+    @Override protected void onResume(){
+        super.onResume();
+        if(list!=null)drawList();
+    }
+    private String draft(JSONObject item){
+        String saved=item.optString("suggestion").trim();
+        if(!saved.isEmpty())return saved;
+        String name=item.optString("name");
+        String raw=body(item).trim();
+        if(raw.isEmpty()||raw.matches("(?i)https?://\\S+")){
+            if(item.optString("kind").equals("网页"))return "打开链接 · "+name;
+            if(types.getOrDefault(item.optString("ext"),"").startsWith("image/"))return "查看图片 · "+name;
+        }
+        return StudyIndex.actionTitle(raw.isEmpty()?name:raw,name);
+    }
     private void drawList(){
         if(list==null)return;
         list.removeAllViews();
+        int waiting=0;
+        for(Map.Entry<String,JSONObject> e:cache.entrySet())if(pending(e.getKey(),e.getValue()))waiting++;
+        pendingToggle.setText(pendingOnly?"待处理 "+waiting+"   ·   返回全部资料  ›":"待处理 "+waiting+"   ›");
+        pendingToggle.setVisibility(waiting==0&&!pendingOnly?View.GONE:View.VISIBLE);
         int count=0;
         ArrayList<String> visible=new ArrayList<>();
         TextView heading=line(list,"",16,0xff126052,true);
@@ -159,6 +188,8 @@ public class Inbox extends Activity {
         if(byPriority)ordered.sort((a,b)->Integer.compare(priorities.get(b.getKey()).rank(),priorities.get(a.getKey()).rank()));
         for(Map.Entry<String,JSONObject> entry:ordered){
             String id=entry.getKey();JSONObject item=entry.getValue();
+            boolean queued=pending(id,item);
+            if(pendingOnly&&!queued)continue;
             String kind=group(item);
             String deadline=deadlines.getOrDefault(id,"");
             if(category.equals("有时限")?deadline.isEmpty():!category.equals("全部")&&!category.equals(kind))continue;
@@ -169,11 +200,12 @@ public class Inbox extends Activity {
             count++;
             String date=Instant.ofEpochMilli(item.optLong("time")).atZone(ZoneId.systemDefault()).toLocalDate().toString();
             String hint=query.isEmpty()?(item.has("abstract")?"AI · "+item.optString("abstract"):StudyIndex.hint(text)):hit;
-            String meta=kind+" · "+item.optString("kind")+" · "+(byPriority?priorities.get(id).label():date+" 收集");
+            String meta=(queued?"待处理 · ":"")+kind+" · "+item.optString("kind")+" · "+(byPriority?priorities.get(id).label():date+" 收集");
             android.text.SpannableStringBuilder content=new android.text.SpannableStringBuilder(meta);
             content.setSpan(new android.text.style.ForegroundColorSpan(0xff116955),0,meta.length(),33);
             content.setSpan(new android.text.style.RelativeSizeSpan(.82f),0,meta.length(),33);
             String label=name;
+            if(queued&&query.isEmpty()&&!item.has("abstract")&&deadline.isEmpty())hint=draft(item);
             if(!deadline.isEmpty()&&query.isEmpty()&&name.codePointCount(0,name.length())>20)
                 label=name.substring(0,name.offsetByCodePoints(0,20))+"…";
             content.append("\n").append(label);
@@ -349,7 +381,7 @@ public class Inbox extends Activity {
                     try{
                         copy(f.uri,target);
                         JSONObject item=new JSONObject().put("name",f.name).put("original",f.name).put("ext",f.ext)
-                            .put("kind",f.ext.toUpperCase(Locale.ROOT)).put("text","").put("time",System.currentTimeMillis());
+                            .put("queued",true).put("kind",f.ext.toUpperCase(Locale.ROOT)).put("text","").put("time",System.currentTimeMillis());
                         index(id,item);
                         if(existing(item)!=null){target.delete();duplicates++;}
                         else{
@@ -415,9 +447,9 @@ public class Inbox extends Activity {
         name.setText(title.trim());name.setSelection(0);box.addView(name);
         line(box,kind+(bytes>0?"  ·  "+android.text.format.Formatter.formatFileSize(this,bytes):"")+"  ·  只存本机",14,0xff08715d,true);
         if(!text.isEmpty())line(box,text,15,0xff233b52,false).setMaxLines(6);
-        line(box,"卸载会清除原件，任务备份不含资料。",13,0xff526477,false);
+        line(box,"保存后进入待处理，点「存并安排」可核对标题和日期。卸载会清除原件，任务备份不含资料。",13,0xff526477,false);
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("收进工作台").setView(box)
-            .setPositiveButton("保存",null).setNeutralButton("存并安排今天",null)
+            .setPositiveButton("保存",null).setNeutralButton("存并安排",null)
             .setNegativeButton("取消",(d,i)->{if(importing)finish();}).setOnCancelListener(d->{if(importing)finish();}).create();
         dialog.show();
         for(int which:new int[]{-1,-3})dialog.getButton(which).setOnClickListener(v->{
@@ -429,7 +461,7 @@ public class Inbox extends Activity {
                 String id=UUID.randomUUID().toString();File target=file(this,id);
                 try{
                     if(src!=null)copy(src,target);
-                    JSONObject o=new JSONObject().put("name",label).put("kind",kind).put("text",text)
+                    JSONObject o=new JSONObject().put("queued",true).put("name",label).put("kind",kind).put("text",text)
                         .put("time",System.currentTimeMillis()).put("ext",ext).put("original",original);
                     index(id,o);
                     String duplicate=existing(o);
@@ -440,7 +472,7 @@ public class Inbox extends Activity {
                             dialog.dismiss();refresh();
                             JSONObject old=get(this,duplicate);
                             tip("已有相同资料，保留原副本");
-                            if(which==-3&&old!=null)task(duplicate,old.optString("name"));
+                            if(which==-3&&old!=null){plan(duplicate,old,null);return;}
                             if(importing)finish();
                         });
                         return;
@@ -449,7 +481,7 @@ public class Inbox extends Activity {
                     runOnUiThread(()->{
                         if(isDestroyed())return;
                         dialog.dismiss();refresh();tip("已保存到随手收集");
-                        if(which==-3)task(id,label);
+                        if(which==-3){plan(id,o,null);return;}
                         if(importing)finish();
                     });
                 }catch(Exception e){target.delete();runOnUiThread(()->{if(!isDestroyed()){dialog.dismiss();fail();}});}
@@ -469,14 +501,16 @@ public class Inbox extends Activity {
     private void plan(String id,JSONObject item,AlertDialog parent){
         LocalDate today=LocalDate.now();
         String source=sourceForDate(item),quote=StudyIndex.deadlineLine(source);
-        LocalDate suggested=StudyIndex.proposal(source,today);
+        LocalDate received=Instant.ofEpochMilli(item.optLong("time")).atZone(ZoneId.systemDefault()).toLocalDate();
+        LocalDate suggested=StudyIndex.planDate(source,received,today);
+        if(StudyIndex.changed(body(item))||StudyIndex.changed(item.optString("name")))suggested=null;
         LocalDate[] selected={suggested==null?today:suggested};
         LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(16),dp(8),dp(16),dp(12));
         EditText title=new EditText(this);title.setSingleLine(true);title.setHint("写一件要做的事");
         title.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(240)});
-        title.setText(item.optString("suggestion",item.optString("name")));box.addView(title);
+        title.setText(draft(item));box.addView(title);
         if(!quote.isEmpty())line(box,quote,14,0xff885018,false).setMaxLines(5);
-        line(box,suggested==null?"默认今天，可修改计划日。":"从原文推测日期，请核对后再添加。",14,0xff4b6170,false);
+        line(box,suggested==null?"默认今天，可修改计划日。":"建议日期请核对，相对日期按收集日 "+received+" 推算。",14,0xff4b6170,false);
         TextView date=line(box,"",16,0xff105c50,true);card(date,0xffdef4ee);
         Runnable update=()->date.setText("计划日    "+selected[0]+"     更改  ›");update.run();
         date.setOnClickListener(v->{
@@ -490,11 +524,12 @@ public class Inbox extends Activity {
         ScrollView scroll=new ScrollView(this);scroll.addView(box);
         AlertDialog d=new AlertDialog.Builder(this).setTitle("添加本地待办").setView(scroll)
             .setNegativeButton("取消",null).setPositiveButton("添加",null).show();
+        if(importing&&parent==null)d.setOnDismissListener(ignored->finish());
         d.getButton(-1).setOnClickListener(v->{
             String value=title.getText().toString().trim();
             if(value.isEmpty()){title.setError("请填写待办");return;}
             if(selected[0].isBefore(LocalDate.now())){tip("请选择今天或以后");return;}
-            d.dismiss();parent.dismiss();
+            d.dismiss();if(parent!=null)parent.dismiss();
             startActivity(new Intent(this,TodayWidget.Action.class).putExtra("user","").putExtra("url",MainActivity.LOCAL)
                 .putExtra("day",LocalDate.now().toString()).putExtra("planDay",selected[0].toString())
                 .putExtra("inbox",id).putExtra("taskName",value));
@@ -835,11 +870,21 @@ public class Inbox extends Activity {
                 .setMessage("删除本机收集的副本？已有任务将保留，但无法再查看此资料。")
                 .setNegativeButton("取消",null).setPositiveButton("删除",(a,b)->{
                     File f=file(this,id);if(f.exists()&&!f.delete()){tip("删除失败");return;}
-                    synchronized(Inbox.class){records(this).edit().remove(id).apply();}refresh();
+                    synchronized(Inbox.class){records(this).edit().remove(id).apply();}
+                    getSharedPreferences("inbox-status",0).edit().remove(id).apply();refresh();
                 }).show()).show();
-        TextView schedule=line(box,"选日期转待办    ›",16,0xff105c50,true);card(schedule,0xffdef4ee);
+        TextView schedule=line(box,"选日期转待办    ›\n"+draft(o),15,0xff105c50,true);card(schedule,0xffdef4ee);
+        schedule.setMaxLines(3);schedule.setEllipsize(android.text.TextUtils.TruncateAt.END);
         box.removeView(schedule);box.addView(schedule,1);
         schedule.setOnClickListener(v->plan(id,o,parent));
+        boolean waiting=pending(id,o);
+        TextView status=line(box,waiting?"仅收藏，移出待处理":"放回待处理",14,0xff385575,true);
+        status.setMinHeight(dp(44));
+        box.removeView(status);box.addView(status,2);
+        status.setOnClickListener(v->{
+            getSharedPreferences("inbox-status",0).edit().putBoolean(id,!waiting).apply();
+            parent.dismiss();drawList();
+        });
         ai.setOnClickListener(v->analyze(id,o,parent));
         if(clear!=null)clear.setOnClickListener(v->new AlertDialog.Builder(this).setMessage("清除本机摘要、线索和建议？保留原资料和已有任务。")
             .setNegativeButton("取消",null).setPositiveButton("清除",(d,i)->{
