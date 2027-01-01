@@ -22,9 +22,13 @@ public class TodayWidget extends AppWidgetProvider {
         return PendingIntent.getActivity(c,200+mode,intent,PendingIntent.FLAG_IMMUTABLE);
     }
     static PendingIntent action(Context c,int mode,String user,JSONArray row){
+        return action(c,mode,user,row,false);
+    }
+    static PendingIntent action(Context c,int mode,String user,JSONArray row,boolean defer){
         Intent intent=new Intent(c,Action.class).setAction(java.util.UUID.randomUUID().toString())
             .putExtra("user",user).putExtra("day",LocalDate.now().toString())
             .putExtra("url",mode==0?MainActivity.LOCAL:c.getSharedPreferences("MainActivity",0).getString("server",MainActivity.CLOUD));
+        if(defer)intent.putExtra("defer",true);
         if(row!=null)intent.putExtra("row",row.toString());
         return PendingIntent.getActivity(c,0,intent,PendingIntent.FLAG_IMMUTABLE);
     }
@@ -65,7 +69,12 @@ public class TodayWidget extends AppWidgetProvider {
             if(row==null)continue;
             String hour=row.optString(0,"");
             String label=(hour.isEmpty()?"待定":hour)+"    "+row.optString(1).replace('\n',' ');
-            view.setTextViewText(item,label);
+            int stamp=res(c,"id","time"+i),move=res(c,"id","defer"+i);
+            view.setTextViewText(stamp,hour.isEmpty()?"全天":hour);
+            view.setTextColor(stamp,hour.isEmpty()?0xffbdccda:0xffffd18a);
+            view.setTextViewText(item,row.optString(1).replace('\n',' '));
+            view.setContentDescription(move,"移到明天 "+label);
+            view.setOnClickPendingIntent(move,action(c,mode,user,row,true));
             view.setOnClickPendingIntent(item,open(c,mode));
             view.setContentDescription(tick,"标记完成 "+label);
             view.setOnClickPendingIntent(tick,action(c,mode,user,row));
@@ -101,6 +110,16 @@ public class TodayWidget extends AppWidgetProvider {
             if(saved!=null||user==null||url==null){finish();return;}
             if(getIntent().hasExtra("offset")){
                 getIntent().putExtra("day",LocalDate.now().toString());run("");return;
+            }
+            if(getIntent().getBooleanExtra("defer",false)){
+                try{
+                    String title=new JSONArray(getIntent().getStringExtra("row")).getString(1);
+                    new AlertDialog.Builder(this,android.R.style.Theme_Material_Light_Dialog_Alert)
+                        .setTitle("移到明天？").setMessage(title+"\n\n"+(user.isEmpty()?"保留原时间与步骤。":"只改计划日期，保留截止日。"))
+                        .setPositiveButton("移到明天",(d,i)->run("")).setNegativeButton("取消",(d,i)->finish())
+                        .setOnCancelListener(d->finish()).show();
+                }catch(Exception e){end("请刷新桌面待办");}
+                return;
             }
             if(getIntent().hasExtra("row")){run("");return;}
             if(getIntent().hasExtra("inbox")){run(getIntent().getStringExtra("taskName"));return;}
@@ -183,6 +202,24 @@ public class TodayWidget extends AppWidgetProvider {
                 },t.getHour(),t.getMinute(),true).show();
             });
             clear.setOnClickListener(v->{hour="";clock.setText(hint);clear.setVisibility(View.GONE);});
+            Button suggestion=button(c,"",green,paper);
+            suggestion.setVisibility(View.GONE);box.addView(suggestion);
+            field.addTextChangedListener(new android.text.TextWatcher(){
+                public void beforeTextChanged(CharSequence s,int a,int b,int d){}
+                public void onTextChanged(CharSequence s,int a,int b,int d){}
+                public void afterTextChanged(android.text.Editable s){
+                    String[] proposal=QuickTime.parse(s.toString());
+                    suggestion.setVisibility(proposal==null?View.GONE:View.VISIBLE);
+                    if(proposal!=null)suggestion.setText("使用 "+(proposal[0]==null?"":proposal[0]+" ")+proposal[1]+"  ↗");
+                }
+            });
+            suggestion.setOnClickListener(v->{
+                String[] proposal=QuickTime.parse(field.getText().toString());
+                if(proposal==null)return;
+                if(proposal[0]!=null)choose.onClick("明天".equals(proposal[0])?tomorrow:today);
+                hour=proposal[1];clock.setText(hour);clear.setVisibility(View.VISIBLE);
+                field.setText(proposal[2]);field.setSelection(field.length());
+            });
             LinearLayout actions=new LinearLayout(c);actions.setPadding(0,dp(18),0,0);
             Button cancel=button(c,"取消",muted,paper),add=button(c,"添加任务",paper,green);
             part(actions,cancel,1);part(actions,add,2);box.addView(actions);
@@ -245,6 +282,7 @@ public class TodayWidget extends AppWidgetProvider {
                     .put("id",java.util.UUID.randomUUID().toString()).put("day",getIntent().getStringExtra("day"));
                 if(getIntent().hasExtra("offset"))args.put("readOnly",true);
                 if(getIntent().hasExtra("inbox"))args.put("inbox",getIntent().getStringExtra("inbox"));
+                if(getIntent().getBooleanExtra("defer",false))args.put("defer",true);
                 if(!hour.isEmpty())args.put("hour",hour);
                 if(getIntent().hasExtra("planDay"))args.put("planDay",getIntent().getStringExtra("planDay"));
                 if(getIntent().hasExtra("row"))args.put("row",new JSONArray(getIntent().getStringExtra("row")));
@@ -265,8 +303,8 @@ public class TodayWidget extends AppWidgetProvider {
                     show(this,user.isEmpty()?0:1,rows,user,getIntent().getIntExtra("offset",0));
                     if(getIntent().hasExtra("offset")){finish();return;}
                     try{Reminder.today(this,user.isEmpty()?0:1,rows,user);}catch(Exception ignored){}
-                    end(getIntent().hasExtra("row")?"已完成":getIntent().hasExtra("planDay")?"已安排到 "+getIntent().getStringExtra("planDay"):"已添加到今天");
-                }catch(Exception e){end(raw.contains("scheduled")?"这份资料已安排在所选日期，保留原任务":raw.contains("expired")?"日期已变化，请点标题刷新":raw.contains("changed")?"任务已变化或同名，请打开工作台核对":"请检查登录、网络或未保存的编辑，刷新后核对");}
+                    end(getIntent().getBooleanExtra("defer",false)?"已移到明天":getIntent().hasExtra("row")?"已完成":getIntent().hasExtra("planDay")?"已安排到 "+getIntent().getStringExtra("planDay"):"已添加到今天");
+                }catch(Exception e){end(raw.contains("fixed")?"有固定时段或截止日期不晚于今天，请进入任务详情调整":raw.contains("scheduled")?"这份资料已安排在所选日期，保留原任务":raw.contains("expired")?"日期已变化，请点标题刷新":raw.contains("changed")?"任务已变化或同名，请打开工作台核对":"请检查登录、网络或未保存的编辑，刷新后核对");}
             });
         }
         @Override protected void onDestroy(){
